@@ -142,7 +142,7 @@ npm run test:coverage  # 生成覆盖率报告
 | Pinia store | camelCase，`useXxxStore` | `useProgressStore.js` |
 | 普通变量/函数 | camelCase | `parseResultSet`、`currentLevelId` |
 | 常量 | SNAKE_CASE 全大写 | `EXEC_TIMEOUT_MS`、`ERROR_TYPES` |
-| 关卡 ID | snake_case，`难度_知识点_序号` | `basic_where_01`、`advanced_join_03` |
+| 关卡 ID | snake_case，`难度_知识点_序号` | `basic_where_01`、`intermediate_join_03` |
 | CSS 类名 | kebab-case，模块前缀 | `quest-task-panel`、`handbook-search` |
 | IndexedDB 对象仓库 | camelCase | `learningRecords`、`mistakeEntries` |
 
@@ -150,33 +150,48 @@ npm run test:coverage  # 生成覆盖率报告
 
 ```javascript
 /**
+ * @typedef {Object} ResultRules
+ * @property {boolean} tupleOrderSensitive  行顺序是否敏感，默认 false
+ * @property {boolean} columnOrderSensitive 列顺序是否敏感，默认 false
+ * @property {boolean} columnAliasTolerant  是否容忍列别名，默认 true
+ * @property {boolean} columnNameSensitive  是否比对列名，默认 false
+ * @property {boolean} partialCredit        是否给出部分正确反馈，默认 true
+ * @property {'strict'|'valueOnly'} compareMode 值比对模式，默认 valueOnly
+ */
+
+/**
  * @typedef {Object} LevelConfig
  * @property {string} id                 唯一标识，格式 难度_知识点_序号
- * @property {'basic'|'advanced'|'comprehensive'} difficulty 难度级别
+ * @property {string} title              关卡标题，继承自 LEVEL_META
+ * @property {'basic'|'intermediate'|'comprehensive'} difficulty 难度级别
  * @property {string} knowledgePoint     知识点标签，须与知识手册条目对应
- * @property {string} background         任务背景描述
  * @property {string} task               任务目标与操作要求
- * @property {string} schema             建表语句
- * @property {string} seedData           种子数据 INSERT 语句
- * @property {string[]} referenceQueries 参考答案（至少一条，建议覆盖等价写法）
+ * @property {string} schemaSQL          建表语句
+ * @property {string} seedSQL            种子数据 INSERT 语句
+ * @property {string[]} referenceQueries 参考答案（多条等价写法）
  * @property {ResultRules} resultRules   判分规则
  * @property {string[]} hints            提示（逐条递进）
  * @property {string} explanation        知识点解析
+ * @property {string} source             数据来源说明
  */
 ```
 
-**示例：判分结果结构**
+**示例：判分结果结构（直接对接 progress / mistakes）**
 
 ```javascript
 /**
- * @typedef {Object} JudgeResult
- * @property {'correct'|'partial'|'wrong'|'error'} status 判定状态
- * @property {string} message           面向初学者的反馈文案（不得直接抛原始报错）
- * @property {string} [errorType]       error 状态下的错误分类
- * @property {Object} [expected]        预期结果摘要，用于对照展示
- * @property {Object} [actual]          学生结果摘要
+ * @typedef {Object} JudgeOutput
+ * @property {boolean} passed            是否通过
+ * @property {string|null} errorCategory 错误分类，通过时为 null
+ * @property {string} feedback           面向初学者的可读反馈
+ * @property {number} matchRate          最高匹配度，0~1
+ * @property {Object} details            结构化差异摘要（含最多 5 条示例）
  */
 ```
+
+判分引擎输出必须同时满足 `progress.recordSubmission(levelId, passed, sql)` 与
+`mistakes.addOrMergeMistake({ levelId, knowledgePoint, questionText, wrongSql, errorMessage })`
+的入参要求，禁止在 UI 层做二次转换。
 
 ---
 
@@ -266,3 +281,84 @@ docs(teleagent-log): 记录判分引擎环节的提示词与人工修改
 - 修改硬约束（尤其第 1、5 节）时，必须同步更新本文件与 `README.md`
 - 新增关卡或知识点时，同步更新 `src/data/` 配置与知识手册条目，保持标签一致
 - 每个核心环节完成后追加 `docs/teleagent-log.md`，格式：环节名称 / 提示词原文 / AI 输出摘要 / 人工修改内容 / 修改比例 / 修改原因
+
+---
+
+## 7. 关卡配置 JSON Schema
+
+落盘位置：`src/data/levelConfigs.js` 的 `LEVEL_CONTENT`；`title`、`difficulty`、`knowledgePoint`
+继承 `src/data/levels.js` 的 `LEVEL_META`，**禁止在两处重复定义**。读取统一走 `getLevelConfig(id)`。
+
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "LevelConfig",
+  "type": "object",
+  "required": [
+    "id",
+    "title",
+    "task",
+    "difficulty",
+    "knowledgePoint",
+    "schemaSQL",
+    "seedSQL",
+    "referenceQueries",
+    "resultRules",
+    "hints",
+    "explanation",
+    "source"
+  ],
+  "properties": {
+    "id": { "type": "string", "pattern": "^(basic|intermediate|comprehensive)_[a-z]+_[0-9]{2}$" },
+    "title": { "type": "string", "minLength": 1 },
+    "task": { "type": "string", "minLength": 1 },
+    "difficulty": { "enum": ["basic", "intermediate", "comprehensive"] },
+    "knowledgePoint": { "enum": ["基础查询", "条件筛选", "排序与分页", "聚合与分组", "多表连接", "子查询", "数据定义与修改"] },
+    "schemaSQL": { "type": "string", "minLength": 1 },
+    "seedSQL": { "type": "string", "minLength": 1 },
+    "referenceQueries": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+    "resultRules": {
+      "type": "object",
+      "properties": {
+        "tupleOrderSensitive": { "type": "boolean", "default": false },
+        "columnOrderSensitive": { "type": "boolean", "default": false },
+        "columnAliasTolerant": { "type": "boolean", "default": true },
+        "columnNameSensitive": { "type": "boolean", "default": false },
+        "partialCredit": { "type": "boolean", "default": true },
+        "compareMode": { "enum": ["strict", "valueOnly"], "default": "valueOnly" }
+      },
+      "additionalProperties": false
+    },
+    "hints": { "type": "array", "items": { "type": "string" } },
+    "explanation": { "type": "string" },
+    "source": { "type": "string" }
+  }
+}
+```
+
+**resultRules 语义**
+
+| 字段 | 默认 | 语义 |
+|---|---|---|
+| `tupleOrderSensitive` | `false` | 为 false 时先把每行序列化为字符串再排序后比对，与类型无关 |
+| `columnOrderSensitive` | `false` | 为 false 时按列名对齐，列名集合不一致时退回按列位置对齐 |
+| `columnAliasTolerant` | `true` | 严格比对失败时允许剥离列名只比值序列 |
+| `columnNameSensitive` | `false` | 为 true 时列名参与判定，不一致报 `COLUMN_NAME_MISMATCH` |
+| `partialCredit` | `true` | 行集合有交集时给出「缺 X 条 / 多 Y 条 / 值不对」反馈，差异示例最多 5 条 |
+| `compareMode` | `valueOnly` | `strict` 区分类型（数字 1 与字符串 "1" 不等），`valueOnly` 只比值 |
+
+**判分错误分类（冻结常量 `ERROR_CATEGORY`）**
+
+`SYNTAX_ERROR`、`OBJECT_NOT_FOUND`、`COLUMN_COUNT_MISMATCH`、`ROW_COUNT_MISMATCH`、
+`COLUMN_NAME_MISMATCH`、`VALUE_MISMATCH`、`TIMEOUT`、`CONFIG_ERROR`、`EXECUTION_ERROR`
+
+- 参考答案执行失败属**关卡配置错误**（`CONFIG_ERROR`），提示「该关卡配置异常」，不得计为学生判分结果，也不写入错题本。
+- 空结果判定：双方都为空判正确；参考答案非空、学生为空判 `ROW_COUNT_MISMATCH`。
+
+**执行层约束**
+
+- 主线程只发消息：`INIT { schemaSQL, seedSQL }` / `EXECUTE { sql, timeoutMs }` / `RESET`；
+  Worker 回 `READY` / `RESULT { columns, rows, rowCount, durationMs }` / `ERROR { category, message, durationMs }`。
+- 每条消息携带请求序号，主线程只接受最新序号的响应，过期响应直接丢弃。
+- `EXECUTE` 超时默认 5 秒（`EXEC_TIMEOUT_MS`），超时即 `worker.terminate()`，新建 Worker 并重新 `INIT`。
+- Worker 入口与 WASM 均内联（Blob URL + Base64），禁止任何 `.wasm` / `.js` 外部路径请求。

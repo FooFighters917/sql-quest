@@ -58,3 +58,33 @@
 - 静态检查：`src/` 内无 `createWebHistory` 字符串；`src/router/index.js` 含 `createWebHashHistory`；构建产物无 `src="http`/`href="http`/`@import` 外链（仅 Vue 运行时内置的错误文档提示字符串 `https://vuejs.org/error-reference/...`，不发起请求）。
 - 浏览器验证（`vite preview` + 实际渲染）：`#/quest` 显示"闯关"且该 nav 项高亮；点击"错题"后 hash 变为 `#/wrong-book`、标题变为"错题本"、高亮切换正确。
 - 环节 D 补充验证：`npm run build` 通过（`✓ 46 modules transformed`，`dist/index.html 124.91 kB（gzip 48.14 kB）`）；用临时 Node 脚本（已删除）验证 24 条关卡元数据、`stats` 空态（`completionRate 0` / `accuracyRate null` / `weakKnowledgePoints []`）、`recordSubmission` 三次提交后 `submissionCount 3`、`bestSql` 保持首次通过快照、`$reset` 后回到空态；`vite preview` 下 `#/wrong-book` 与 `#/analysis` 均正确渲染空态卡片且控制台无报错。
+
+## 环节 E：SQL 引擎核心、判分引擎与首批 8 关
+
+- **时间**：2026-12-14
+- **提示词原文**（要点摘录）：「在本地项目 SQL_Quest 中创建 src 引擎层及其核心逻辑……主线程只发消息、渲染结果，Worker 负责一切 SQLite 操作；消息加入请求序号；WASM Base64 内联；EXECUTE 5 秒超时后 terminate 并重建 Worker；结果表格只渲染不判分；判分引擎分四层（执行、结构比对、内容规范化比对、多参考答案）；错误分类与固定反馈模板；首批 8 道基础关卡与回归测试；判分输出需含 passed/errorCategory/feedback，直接对接 progress 与 mistakes；完成后运行 npm run build 并汇报 8 关回归结果。」
+- **AI 输出摘要**：
+  - 新增 `scripts/build-wasm-base64.mjs`，从 `node_modules/sql.js/dist/sql-wasm.wasm` 生成 `src/engine/sql-wasm-base64.js`，并接入 `predev` / `prebuild`，随 Vite 单文件构建内联。
+  - 新增 `src/engine/workerProtocol.js`（消息类型、`ERROR_CATEGORY`、`RESULT_STATUS`、5 秒超时常量）与 `src/engine/sqlWorker.js`：Base64 解码为 ArrayBuffer，`initSqlJs` 同时传 `locateFile`（返回缓冲区）与 `instantiateWasm`，绕开 fetch；INIT 保存 schema/seed 并在 RESET 时重建；EXECUTE 用 `db.exec` 取最后一个结果集，零行 SELECT 用 prepared statement 补列名。
+  - 新增 `src/engine/sqlEngine.js`：`?worker&inline` 创建内联 Worker（Blob URL），请求序号过滤过期响应，EXECUTE 超时终止 Worker 并以主线程持有的 schema/seed 重新 INIT，成功后广播 `RECOVERED`；`reset()` 与超时共用同一 `start()` 重建路径；执行请求串行排队，避免连续快速提交产生假超时。
+  - 新增判分模块 `src/engine/judge/`：`resultRules.js` 归一化默认规则、`normalize.js` 单元格/行序列化与列对齐、`compare.js` 结构层 + 内容层比对、`feedback.js` 固定模板、`index.js` 执行层与多参考答案择优（参考答案失败返回 `CONFIG_ERROR`，不计入学生判分）。
+  - 新增 `src/data/levelConfigs.js`：8 道基础关卡内容（title/difficulty/knowledgePoint 继承 `LEVEL_META`），共用 students / enrollments 合成数据；`DIFFICULTY.ADVANCED` 统一改为 `INTERMEDIATE`（`intermediate`）。
+  - 新增 `src/components/ResultTable.vue`（只渲染 status/columns/rows/rowCount/durationMs/errorCategory）与重写 `QuestView.vue`：关卡切换、执行、提交判分、重置、超时提示与持久化恢复提示；判分结果直接调用 `recordSubmission` / `addOrMergeMistake`。
+  - 新增 `scripts/level-regression.mjs`（`npm run test:levels`）：在 Node 中直接驱动 sql.js + 判分引擎，覆盖 8 关标准答案、等价写法、列顺序、别名、行序、缺行、多行、列数、语法错误与空结果边界，并生成 `docs/level-regression.md`。
+- **人工修改内容**：修正 `tupleOrderSensitive` 下差异示例越界访问（学生行数少于参考行数时）；发现 sql.js 对零行 SELECT 返回空数组会丢失列名，改为 `readStatementResult` 用 prepared statement 补齐列名，使空结果能正确判为 `ROW_COUNT_MISMATCH`；超时提示除 Toast 外增加页面内常驻提示，保证 READY 后的恢复提示可被观察。
+- **修改比例**：新增 12 个文件（含生成文件），修改 `levels.js`、`QuestView.vue`、`package.json`、`docs/AGENT.md` 4 个文件。
+- **修改原因**：把 SQL 执行与主线程彻底隔离，保证 `file://` 离线可用；判分完全基于结果集，复合「等价写法均判对」的要求；关卡内容与元数据分离，后续新增关卡无需改引擎。
+
+## 环节 E 验证记录
+
+- `npm run build`：通过，`✓ 58 modules transformed`，`dist/index.html 1,135.23 kB（gzip 509.53 kB）`，产物仅 `index.html` 与 `favicon.ico`；构建产物内无 `<script src>` / 外链 CSS，唯一 `href` 为本地 `./favicon.ico`，WASM 以 Base64 内联。
+- `npm run test:levels`：72/72 断言通过（8 关 × 8~9 条变体 + 空结果与关卡配置异常边界），明细见 `docs/level-regression.md`。
+- `file://` 离线验证（Edge headless + CDP 直接打开 `dist/index.html#/quest`）：
+  - `SELECT * FROM students` 显示 6 列（id/name/gender/age/city/score）、10 行与耗时；
+  - `SELEC * FROM nonexist` 显示 `SYNTAX_ERROR` 与可读消息，页面未崩溃；
+  - 递归 CTE 超时后显示 `TIMEOUT`，页面出现常驻提示「查询已超时，练习环境已恢复」；
+  - 超时后立即执行 `SELECT * FROM students` 仍返回 10 行；
+  - `DELETE FROM students` 后查询计数为 0，重置环境后计数恢复为 10；
+  - 连续三次快速点击执行，结果正常且无假超时。
+- HTTP preview 补充验证：browser_use 实际点击执行、错误分类与超时恢复均通过。
+
