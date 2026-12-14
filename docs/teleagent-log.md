@@ -37,8 +37,24 @@
 - **修改比例**：新增 1 个组件、重写 1 个页面、调整 1 个全局样式文件。
 - **修改原因**：顶部导航是五个模块的统一入口，封装为组件避免后续各页面重复实现；移除网格布局是为导航栏让出整行宽度。
 
+## 环节 D：Pinia 状态管理与全局空态/提示组件
+
+- **提示词原文**（要点摘录）：「完善 Pinia 状态管理……先查看现有 src/stores、路由、关卡数据来源与组件写法，沿用现有命名与目录约定，不要重复造 store 或改动无关文件」；逐项给出 progress / mistakes / stats / levels 的 state、getters、actions 字段与语义；并要求「设计全局空状态组件……全局提示组件，初始先支持题目答对与答错两种提示……完成后运行 npm run build 确认构建通过」。
+- **AI 输出摘要**：
+  - 新增 `src/data/levels.js`：`DIFFICULTY` 冻结常量 + 24 条 `LEVEL_META`（id 采用 `难度_知识点_序号`），覆盖 7 个知识点，作为关卡元数据的唯一来源。
+  - 新增 `src/stores/levels.js`（只读、不持久化）：`list`、`totalCount`、`byId(id)`、`byKnowledgePoint(kp)`。
+  - 新增 `src/stores/progress.js`：`records` / `submissions` / `lastActivityAt` / `lastLevelId`；`passedCount`、`completionRate`、`isPassed(id)`；`recordSubmission`、`markPassed`、`$reset`。`submissionCount` 仅提交累加；`firstPassedAt` 仅首次通过写入；`bestSql` 取首次通过快照；`durationMs` 口径为同一关卡相邻两次提交间隔之和（不含进入关卡到首次提交的思考时间）。
+  - 新增 `src/stores/mistakes.js`：`items` 及 `unmastered`、`masteryRate`、`byKnowledgePoint`；`addOrMergeMistake`（按 `levelId__knowledgePoint` 合并并累加 `wrongCount`，再次答错会撤销已掌握状态）、`recordRetry`、`markMastered`。
+  - 新增 `src/stores/stats.js`：`completionRate`、`accuracyRate`（0 提交返回 `null`）、`totalSubmissions`、`knowledgeMastery`、`weakKnowledgePoints(limit=3)`（掌握度升序 + 错题数降序，附 total/passed/rate/mistakeCount 依据；无提交时返回空数组）、`recommendedLevels`、`isEmpty`。
+  - 新增 `src/composables/useToast.js`（`TOAST_TYPES` 冻结常量 + 模块级队列）与 `src/components/AppToast.vue`；新增 `src/components/EmptyState.vue`。
+  - 接入位置：`App.vue` 挂载 `<AppToast />`；`WrongBookView.vue` 与 `AnalysisView.vue` 在无错题 / `stats.isEmpty` 时渲染 `<EmptyState />`。
+- **人工修改内容**：无代码改写；仅按要求确认依赖方向 `stats → progress / mistakes / levels`、`progress → levels`，并保留未使用的脚手架 `counter.js` 未做删除。
+- **修改比例**：新增 7 个文件，修改 3 个文件（`App.vue`、两个视图），未改动路由与构建配置。
+- **修改原因**：为闯关、错题、分析三个模块提供统一的数据源与派生指标，避免各页面自行计算；空态与答题提示抽成全局组件，保证后续页面接入时 UI 一致。
+
 ## 整体验证记录
 
 - `npm run build`：通过，`✓ 36 modules transformed`，`[plugin vite:singlefile] Inlining: index-*.js / style-*.css`，产物 `dist/index.html 101.04 kB（gzip 39.35 kB）`，`dist/` 下仅 `index.html` 与 `favicon.ico`。
 - 静态检查：`src/` 内无 `createWebHistory` 字符串；`src/router/index.js` 含 `createWebHashHistory`；构建产物无 `src="http`/`href="http`/`@import` 外链（仅 Vue 运行时内置的错误文档提示字符串 `https://vuejs.org/error-reference/...`，不发起请求）。
 - 浏览器验证（`vite preview` + 实际渲染）：`#/quest` 显示"闯关"且该 nav 项高亮；点击"错题"后 hash 变为 `#/wrong-book`、标题变为"错题本"、高亮切换正确。
+- 环节 D 补充验证：`npm run build` 通过（`✓ 46 modules transformed`，`dist/index.html 124.91 kB（gzip 48.14 kB）`）；用临时 Node 脚本（已删除）验证 24 条关卡元数据、`stats` 空态（`completionRate 0` / `accuracyRate null` / `weakKnowledgePoints []`）、`recordSubmission` 三次提交后 `submissionCount 3`、`bestSql` 保持首次通过快照、`$reset` 后回到空态；`vite preview` 下 `#/wrong-book` 与 `#/analysis` 均正确渲染空态卡片且控制台无报错。

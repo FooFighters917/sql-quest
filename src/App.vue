@@ -1,5 +1,6 @@
 <script setup>
 import AppNav from './components/AppNav.vue'
+import AppToast from './components/AppToast.vue'
 </script>
 
 <template>
@@ -8,6 +9,7 @@ import AppNav from './components/AppNav.vue'
     <main class="app-main">
       <RouterView />
     </main>
+    <AppToast />
   </div>
 </template>
 
