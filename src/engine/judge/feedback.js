@@ -65,6 +65,25 @@ export function buildExecutionErrorFeedback(message) {
 }
 
 /**
+ * 数据修改类关卡：查询结果一致但真实数据没有按要求变化时的反馈。
+ * @param {string} comparisonFeedback
+ * @returns {string}
+ */
+export function buildVerifyMismatchFeedback(comparisonFeedback) {
+  return `查询结果与参考答案一致，但数据修改未按题目要求生效。${comparisonFeedback}`
+}
+
+/**
+ * 数据修改类关卡：校验查询执行失败时的反馈。
+ * @param {string} category
+ * @param {Object} payload
+ * @returns {string}
+ */
+export function buildVerifyErrorFeedback(category, payload = {}) {
+  return `数据修改校验失败：${buildFeedback(category, payload)}`
+}
+
+/**
  * 按错误分类生成固定反馈模板，并把实际数值嵌入文案。
  * @param {string} category
  * @param {Object} payload

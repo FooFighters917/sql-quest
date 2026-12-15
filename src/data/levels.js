@@ -12,6 +12,12 @@ export const DIFFICULTY = Object.freeze({
   COMPREHENSIVE: 'comprehensive',
 })
 
+export const DIFFICULTY_LABELS = Object.freeze({
+  [DIFFICULTY.BASIC]: '基础',
+  [DIFFICULTY.INTERMEDIATE]: '进阶',
+  [DIFFICULTY.COMPREHENSIVE]: '综合',
+})
+
 /** @type {LevelMeta[]} */
 export const LEVEL_META = [
   {
@@ -63,18 +69,6 @@ export const LEVEL_META = [
     knowledgePoint: '排序与分页',
   },
   {
-    id: 'basic_group_01',
-    title: '分组计数',
-    difficulty: DIFFICULTY.BASIC,
-    knowledgePoint: '聚合与分组',
-  },
-  {
-    id: 'basic_dml_01',
-    title: '插入一行数据',
-    difficulty: DIFFICULTY.BASIC,
-    knowledgePoint: '数据定义与修改',
-  },
-  {
     id: 'advanced_group_01',
     title: '分组后过滤',
     difficulty: DIFFICULTY.INTERMEDIATE,
@@ -83,6 +77,12 @@ export const LEVEL_META = [
   {
     id: 'advanced_group_02',
     title: '多指标聚合统计',
+    difficulty: DIFFICULTY.INTERMEDIATE,
+    knowledgePoint: '聚合与分组',
+  },
+  {
+    id: 'advanced_group_03',
+    title: '分组排序与截取',
     difficulty: DIFFICULTY.INTERMEDIATE,
     knowledgePoint: '聚合与分组',
   },
@@ -123,8 +123,14 @@ export const LEVEL_META = [
     knowledgePoint: '数据定义与修改',
   },
   {
+    id: 'advanced_dml_02',
+    title: '条件删除数据',
+    difficulty: DIFFICULTY.INTERMEDIATE,
+    knowledgePoint: '数据定义与修改',
+  },
+  {
     id: 'comprehensive_join_01',
-    title: '三表关联统计',
+    title: '三表关联查询',
     difficulty: DIFFICULTY.COMPREHENSIVE,
     knowledgePoint: '多表连接',
   },

@@ -6,18 +6,13 @@ import ResultTable from '../components/ResultTable.vue'
 import SqlEditor from '../components/SqlEditor.vue'
 import { useToast } from '../composables/useToast'
 import { getLevelConfig, listConfiguredLevels } from '../data/levelConfigs'
+import { DIFFICULTY_LABELS } from '../data/levels'
 import { judgeSubmission } from '../engine/judge'
 import { createSqlEngine } from '../engine/sqlEngine'
 import { ENGINE_EVENT, ERROR_CATEGORY } from '../engine/workerProtocol'
 import { useLevelsStore } from '../stores/levels'
 import { useMistakesStore } from '../stores/mistakes'
 import { useProgressStore } from '../stores/progress'
-
-const DIFFICULTY_LABELS = Object.freeze({
-  basic: '基础',
-  intermediate: '进阶',
-  comprehensive: '综合',
-})
 
 const configuredIds = new Set(listConfiguredLevels().map((level) => level.id))
 
@@ -185,6 +180,7 @@ async function submitAnswer() {
       level: levelConfig.value,
       sql: sqlText.value,
       execute: (query) => engine.execute(query),
+      reset: () => engine.reset(),
       timeoutMs: engine.timeoutMs,
     })
     judgement.value = outcome
