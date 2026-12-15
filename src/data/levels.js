@@ -2,13 +2,13 @@
  * @typedef {Object} LevelMeta
  * @property {string} id 唯一标识，格式 难度_知识点_序号
  * @property {string} title 关卡标题
- * @property {'basic'|'advanced'|'comprehensive'} difficulty 难度级别
+ * @property {'basic'|'intermediate'|'comprehensive'} difficulty 难度级别
  * @property {string} knowledgePoint 知识点标签，须与知识手册条目一致
  */
 
 export const DIFFICULTY = Object.freeze({
   BASIC: 'basic',
-  ADVANCED: 'advanced',
+  INTERMEDIATE: 'intermediate',
   COMPREHENSIVE: 'comprehensive',
 })
 
@@ -77,49 +77,49 @@ export const LEVEL_META = [
   {
     id: 'advanced_group_01',
     title: '分组后过滤',
-    difficulty: DIFFICULTY.ADVANCED,
+    difficulty: DIFFICULTY.INTERMEDIATE,
     knowledgePoint: '聚合与分组',
   },
   {
     id: 'advanced_group_02',
     title: '多指标聚合统计',
-    difficulty: DIFFICULTY.ADVANCED,
+    difficulty: DIFFICULTY.INTERMEDIATE,
     knowledgePoint: '聚合与分组',
   },
   {
     id: 'advanced_join_01',
     title: '两表内连接',
-    difficulty: DIFFICULTY.ADVANCED,
+    difficulty: DIFFICULTY.INTERMEDIATE,
     knowledgePoint: '多表连接',
   },
   {
     id: 'advanced_join_02',
     title: '连接后聚合',
-    difficulty: DIFFICULTY.ADVANCED,
+    difficulty: DIFFICULTY.INTERMEDIATE,
     knowledgePoint: '多表连接',
   },
   {
     id: 'advanced_join_03',
     title: '左连接保留未匹配行',
-    difficulty: DIFFICULTY.ADVANCED,
+    difficulty: DIFFICULTY.INTERMEDIATE,
     knowledgePoint: '多表连接',
   },
   {
     id: 'advanced_subquery_01',
     title: '标量子查询',
-    difficulty: DIFFICULTY.ADVANCED,
+    difficulty: DIFFICULTY.INTERMEDIATE,
     knowledgePoint: '子查询',
   },
   {
     id: 'advanced_subquery_02',
     title: 'IN 子查询筛选',
-    difficulty: DIFFICULTY.ADVANCED,
+    difficulty: DIFFICULTY.INTERMEDIATE,
     knowledgePoint: '子查询',
   },
   {
     id: 'advanced_dml_01',
     title: '条件更新数据',
-    difficulty: DIFFICULTY.ADVANCED,
+    difficulty: DIFFICULTY.INTERMEDIATE,
     knowledgePoint: '数据定义与修改',
   },
   {

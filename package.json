@@ -5,11 +5,19 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "predev": "node scripts/build-wasm-base64.mjs",
     "build": "vite build",
-    "preview": "vite preview"
+    "prebuild": "node scripts/build-wasm-base64.mjs",
+    "preview": "vite preview",
+    "test:levels": "node scripts/level-regression.mjs"
   },
   "dependencies": {
+    "@codemirror/lang-sql": "^6.10.0",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
+    "codemirror": "^6.0.2",
     "pinia": "^4.1.0",
+    "sql.js": "^1.17.0",
     "vue": "^3.5.47",
     "vue-router": "^5.6.1"
   },
