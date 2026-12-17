@@ -20,6 +20,10 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  fill: {
+    type: Boolean,
+    default: false,
+  },
 })
 
 const emit = defineEmits(['update:modelValue', 'run'])
@@ -172,7 +176,7 @@ defineExpose({ focus })
 </script>
 
 <template>
-  <div ref="host" class="sql-editor" :class="{ 'is-disabled': disabled }"></div>
+  <div ref="host" class="sql-editor" :class="{ 'is-disabled': disabled, 'is-fill': fill }"></div>
 </template>
 
 <style scoped>
@@ -194,6 +198,18 @@ defineExpose({ focus })
 
 .sql-editor :deep(.cm-editor) {
   min-height: 13rem;
+}
+
+.sql-editor.is-fill {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+}
+
+.sql-editor.is-fill :deep(.cm-editor) {
+  height: 100%;
+  min-height: 0;
 }
 
 .sql-editor.is-disabled {

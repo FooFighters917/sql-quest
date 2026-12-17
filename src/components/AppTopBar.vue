@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-vue-next'
 
-import { HANDBOOK_ENTRIES } from '../data/handbook'
+import { HANDBOOK_ENTRIES, HANDBOOK_STATS, matchesHandbookEntry } from '../data/handbook/index.js'
 import { DIFFICULTY_LABELS } from '../data/levels'
 import { useLevelsStore } from '../stores/levels'
 import { useMistakesStore } from '../stores/mistakes'
@@ -41,8 +41,11 @@ let blurTimer = 0
 
 const PAGE_TITLES = Object.freeze({
   Home: { title: '首页', subtitle: '今天的练习，从这里开始' },
-  Manual: { title: '知识手册', subtitle: '7 个知识点：讲解、示例与常见错误' },
-  Quest: { title: '实训闯关', subtitle: '在浏览器里真实运行 SQL，按结果判定对错' },
+  Manual: {
+    title: '知识手册',
+    subtitle: `${HANDBOOK_STATS.knowledgePointCount} 个知识点 · ${HANDBOOK_STATS.pointCount} 个教材分点`,
+  },
+  Quest: { title: '实训闯关', subtitle: '左侧读题，右侧编写并实时运行 SQL，由结果判定对错' },
   WrongBook: { title: '错题本', subtitle: '答错的题目自动收录，复练通过后标记为已掌握' },
   Analysis: { title: '学习分析', subtitle: '所有数字都来自你的真实提交记录' },
 })
@@ -83,20 +86,6 @@ function matchesLevel(level, keyword) {
   return haystack.toLowerCase().includes(keyword)
 }
 
-function matchesHandbook(entry, keyword) {
-  const haystack = [
-    entry.knowledgePoint,
-    entry.title,
-    entry.summary,
-    ...entry.keywords,
-    ...entry.examples.flatMap((example) => [example.title, example.sql]),
-    ...entry.commonMistakes.flatMap((item) => [item.mistake, item.fix]),
-  ]
-    .join(' ')
-    .toLowerCase()
-  return haystack.includes(keyword)
-}
-
 function matchesMistake(item, keyword) {
   const title = levels.byId(item.levelId)?.title || ''
   const haystack = `${title} ${item.knowledgePoint} ${item.questionText} ${item.lastWrongSql}`
@@ -119,14 +108,14 @@ const results = computed(() => {
       }`,
       to: { name: 'Quest', query: { level: level.id } },
     }))
-  const handbookHits = HANDBOOK_ENTRIES.filter((entry) => matchesHandbook(entry, keyword))
+  const handbookHits = HANDBOOK_ENTRIES.filter((entry) => matchesHandbookEntry(entry, keyword))
     .slice(0, MAX_RESULTS_PER_GROUP)
     .map((entry) => ({
       key: `handbook-${entry.knowledgePoint}`,
       type: 'handbook',
       icon: BookOpen,
       title: entry.title,
-      meta: '知识手册',
+      meta: `${entry.knowledgePoint} · ${entry.points.length} 个分点`,
       to: { name: 'Manual', query: { point: entry.knowledgePoint } },
     }))
   const mistakeHits = mistakes.items
