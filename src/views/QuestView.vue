@@ -428,20 +428,14 @@ onBeforeUnmount(() => {
 <template>
   <section class="quest-page">
     <div v-if="levelConfig" class="quest-workbench">
-      <div
-        v-if="bankVisible"
-        class="quest-bank-scrim"
-        :class="{ 'is-leaving': bankClosing }"
-        aria-hidden="true"
-        @click="closeBank"
-      ></div>
       <div class="quest-left-column">
       <!-- 左上：按知识点分组的题目列表 -->
       <section
-        v-if="!bankOpen"
         ref="bankTriggerRef"
         class="bento-card quest-pane quest-bank-pane quest-bank-trigger-pane"
         aria-label="题目列表"
+        :aria-hidden="bankOpen ? 'true' : undefined"
+        :inert="bankOpen"
       >
         <header class="quest-bank-head">
           <button
@@ -449,8 +443,8 @@ onBeforeUnmount(() => {
             type="button"
             class="quest-bank-toggle"
             aria-controls="quest-bank-panel"
-            aria-expanded="false"
-            @click="toggleBank"
+            :aria-expanded="bankOpen ? 'true' : 'false'"
+            @click.stop="toggleBank"
           >
             <span class="quest-bank-heading">
               <span class="quest-bank-icon" aria-hidden="true">
@@ -486,7 +480,7 @@ onBeforeUnmount(() => {
             class="quest-bank-toggle"
             aria-controls="quest-bank-panel"
             aria-expanded="true"
-            @click="toggleBank"
+            @click.stop="toggleBank"
           >
             <span class="quest-bank-heading">
               <span class="quest-bank-icon" aria-hidden="true">
@@ -900,20 +894,6 @@ onBeforeUnmount(() => {
 
 /* ---------- 左上：按知识点分组的题目列表 ---------- */
 
-.quest-bank-scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 20;
-  border-radius: var(--radius-card);
-  background: var(--backdrop);
-  animation: bank-fade-in 240ms var(--ease) both;
-}
-
-.quest-bank-scrim.is-leaving {
-  pointer-events: none;
-  animation: bank-fade-out 230ms cubic-bezier(0.4, 0, 0.2, 1) both;
-}
-
 .quest-bank-pane {
   display: flex;
   flex: none;
@@ -942,26 +922,6 @@ onBeforeUnmount(() => {
 
 .quest-bank-pane.is-open.is-leaving .quest-bank-body {
   animation: none;
-}
-
-@keyframes bank-fade-in {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes bank-fade-out {
-  from {
-    opacity: 1;
-  }
-
-  to {
-    opacity: 0;
-  }
 }
 
 @keyframes bank-unfold {
@@ -2015,8 +1975,6 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .quest-bank-scrim,
-  .quest-bank-scrim.is-leaving,
   .quest-bank-pane.is-open,
   .quest-bank-pane.is-open .quest-bank-body {
     animation: none;
