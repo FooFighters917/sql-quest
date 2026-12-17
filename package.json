@@ -9,10 +9,11 @@
     "build": "vite build",
     "prebuild": "node scripts/build-wasm-base64.mjs",
     "preview": "vite preview",
-    "test": "node scripts/level-regression.mjs && node scripts/stats-regression.mjs && node scripts/backup-regression.mjs",
+    "test": "node scripts/level-regression.mjs && node scripts/stats-regression.mjs && node scripts/backup-regression.mjs && node scripts/handbook-regression.mjs",
     "test:levels": "node scripts/level-regression.mjs",
     "test:stats": "node scripts/stats-regression.mjs",
     "test:backup": "node scripts/backup-regression.mjs",
+    "test:handbook": "node scripts/handbook-regression.mjs",
     "acceptance:offline": "node scripts/offline-acceptance.mjs",
     "capture:demo": "node scripts/capture-demo.mjs"
   },

@@ -5,6 +5,7 @@ import {
   EMPLOYEES_SEED,
   ENROLLMENTS_SCHEMA,
   ENROLLMENTS_SEED,
+  HERO_FATHERS_STUDENTS_SEED,
   SCORES_SCHEMA,
   SCORES_SEED,
   STUDENTS_SCHEMA,
@@ -12,6 +13,7 @@ import {
   syntheticSource,
 } from './datasets.js'
 import { LEVEL_META } from './levels.js'
+import LEVEL_TASKS from './levelTasks.json' with { type: 'json' }
 
 /**
  * @typedef {import('./levels.js').LevelMeta} LevelMeta
@@ -51,13 +53,33 @@ const COURSES_AND_SCORES_SEED = `${COURSES_SEED}\n\n${SCORES_SEED}`
 const SCORES_WITH_RETAKE_SEED = `${SCORES_SEED}\nINSERT INTO scores (id, student_id, course_id, term, score) VALUES (31, 6, 'C04', '2024-1', 58);`
 
 /**
- * 关卡内容只声明“任务与数据”，title / difficulty / knowledgePoint 统一继承 LEVEL_META，
- * 避免同一份元数据出现两处定义。
- * @type {Object<string, LevelContent>}
+ * 将 levelTasks.json 中的结构化或纯文本题面拼装为展示文本。
+ * 支持 { background, description, output, note }、{ task } 或纯字符串。
+ * @param {string} levelId
+ * @returns {string}
  */
-export const LEVEL_CONTENT = {
+function formatLevelTask(levelId) {
+  const entry = LEVEL_TASKS[levelId]
+  if (!entry) return ''
+  if (typeof entry === 'string') return entry
+  if (typeof entry.task === 'string') return entry.task
+
+  const sections = []
+  if (entry.background) sections.push(`【题目背景】\n${entry.background}`)
+  if (entry.description) sections.push(`【题目描述】\n${entry.description}`)
+  if (entry.output) sections.push(`【输出要求】\n${entry.output}`)
+  if (entry.note) sections.push(`【说明/提示】\n${entry.note}`)
+  return sections.join('\n\n')
+}
+
+/**
+ * 关卡内容只声明“数据与判分配置”，题面统一从 levelTasks.json 读取，
+ * title / difficulty / knowledgePoint 统一继承 LEVEL_META，
+ * 避免同一份元数据出现两处定义。
+ * @type {Object<string, Omit<LevelContent, 'task'>>}
+ */
+const RAW_LEVEL_CONTENT = {
   basic_select_01: {
-    task: '查询 students 表中所有学生的全部列，返回全部记录。',
     schemaSQL: STUDENTS_SCHEMA,
     seedSQL: STUDENTS_SEED,
     referenceQueries: [
@@ -75,7 +97,6 @@ export const LEVEL_CONTENT = {
   },
 
   basic_select_02: {
-    task: '查询每位学生的姓名（name）和所在城市（city），只返回这两列。',
     schemaSQL: STUDENTS_SCHEMA,
     seedSQL: STUDENTS_SEED,
     referenceQueries: [
@@ -93,7 +114,6 @@ export const LEVEL_CONTENT = {
   },
 
   basic_select_03: {
-    task: '查询每位学生的姓名，以及年龄加 10 年后的数值；第二列的列名必须为 next_age。',
     schemaSQL: STUDENTS_SCHEMA,
     seedSQL: STUDENTS_SEED,
     referenceQueries: [
@@ -114,9 +134,8 @@ export const LEVEL_CONTENT = {
   },
 
   basic_where_01: {
-    task: '查询选修了课程编号为 C01 的课程的学生姓名。',
     schemaSQL: `${STUDENTS_SCHEMA}\n\n${ENROLLMENTS_SCHEMA}`,
-    seedSQL: `${STUDENTS_SEED}\n\n${ENROLLMENTS_SEED}`,
+    seedSQL: `${HERO_FATHERS_STUDENTS_SEED}\n\n${ENROLLMENTS_SEED}`,
     referenceQueries: [
       "SELECT s.name FROM students AS s JOIN enrollments AS e ON s.id = e.student_id WHERE e.course_id = 'C01'",
       "SELECT name FROM students WHERE id IN (SELECT student_id FROM enrollments WHERE course_id = 'C01')",
@@ -133,7 +152,6 @@ export const LEVEL_CONTENT = {
   },
 
   basic_where_02: {
-    task: '查询城市为「北京」且分数不低于 85 分的学生姓名和分数。',
     schemaSQL: STUDENTS_SCHEMA,
     seedSQL: STUDENTS_SEED,
     referenceQueries: [
@@ -152,7 +170,6 @@ export const LEVEL_CONTENT = {
   },
 
   basic_where_03: {
-    task: '查询姓「张」的学生，或城市为空的学生的姓名和城市。',
     schemaSQL: STUDENTS_SCHEMA,
     seedSQL: STUDENTS_SEED,
     referenceQueries: [
@@ -171,7 +188,6 @@ export const LEVEL_CONTENT = {
   },
 
   basic_order_01: {
-    task: '查询所有学生的姓名和分数，按分数从高到低排序；分数为空的记录排在最后。',
     schemaSQL: STUDENTS_SCHEMA,
     seedSQL: STUDENTS_SEED,
     referenceQueries: [
@@ -192,7 +208,6 @@ export const LEVEL_CONTENT = {
   },
 
   basic_order_02: {
-    task: '查询分数最高的 3 名学生，返回姓名和分数，并从高到低排列。',
     schemaSQL: STUDENTS_SCHEMA,
     seedSQL: STUDENTS_SEED,
     referenceQueries: [
@@ -212,7 +227,6 @@ export const LEVEL_CONTENT = {
   },
 
   advanced_group_01: {
-    task: '统计 2024-1 学期各门课程的平均分（保留 2 位小数），只保留平均分高于 82 分的课程。返回 course_id 和 avg_score 两列（列名必须一致），按平均分从高到低排序。',
     schemaSQL: SCORES_SCHEMA,
     seedSQL: SCORES_SEED,
     referenceQueries: [
@@ -234,7 +248,6 @@ export const LEVEL_CONTENT = {
   },
 
   advanced_group_02: {
-    task: '按课程编号统计 2024-2 学期每门课程的成绩记录数、平均分（保留 2 位小数）、最高分和最低分。返回五列：course_id、score_count、avg_score、max_score、min_score，列名必须与之一致，按 course_id 升序。',
     schemaSQL: SCORES_SCHEMA,
     seedSQL: SCORES_SEED,
     referenceQueries: [
@@ -256,7 +269,6 @@ export const LEVEL_CONTENT = {
   },
 
   advanced_group_03: {
-    task: '统计 2024-1 学期每门课程的平均分（保留 2 位小数），按平均分从高到低排序，只返回前 2 门课程。返回 course_id 和 avg_score 两列。',
     schemaSQL: SCORES_SCHEMA,
     seedSQL: SCORES_SEED,
     referenceQueries: [
@@ -276,7 +288,6 @@ export const LEVEL_CONTENT = {
   },
 
   advanced_join_01: {
-    task: '查询 2024-1 学期每条成绩记录对应的学生姓名、课程编号和成绩。返回 name、course_id、score 三列，按学生编号、课程编号升序排列。',
     schemaSQL: STUDENTS_AND_SCORES_SCHEMA,
     seedSQL: STUDENTS_AND_SCORES_SEED,
     referenceQueries: [
@@ -296,7 +307,6 @@ export const LEVEL_CONTENT = {
   },
 
   advanced_join_02: {
-    task: '查询每门课程的课程名称和平均分（保留 2 位小数），返回 course_name 和 avg_score 两列（列名必须一致），按平均分从高到低排序；没有成绩记录的课程不显示。',
     schemaSQL: COURSES_AND_SCORES_SCHEMA,
     seedSQL: COURSES_AND_SCORES_SEED,
     referenceQueries: [
@@ -318,7 +328,6 @@ export const LEVEL_CONTENT = {
   },
 
   advanced_join_03: {
-    task: '查询全部课程的课程编号、课程名称以及该课程的成绩记录数；没有成绩记录的课程计数显示为 0。返回 course_id、course_name、score_count 三列（列名必须一致），按课程编号升序。',
     schemaSQL: COURSES_AND_SCORES_SCHEMA,
     seedSQL: COURSES_AND_SCORES_SEED,
     referenceQueries: [
@@ -341,7 +350,6 @@ export const LEVEL_CONTENT = {
   },
 
   advanced_subquery_01: {
-    task: '查询 2024-1 学期中成绩高于该学期全部成绩平均分的记录。返回学生姓名 name、课程编号 course_id、成绩 score 三列，按成绩从高到低排序；成绩相同按学生编号、课程编号升序。',
     schemaSQL: STUDENTS_AND_SCORES_SCHEMA,
     seedSQL: STUDENTS_AND_SCORES_SEED,
     referenceQueries: [
@@ -361,7 +369,6 @@ export const LEVEL_CONTENT = {
   },
 
   advanced_subquery_02: {
-    task: '查询在 2024-1 学期至少有一门成绩不低于 90 分的学生姓名和城市。返回 name、city 两列，按学生编号升序。',
     schemaSQL: STUDENTS_AND_SCORES_SCHEMA,
     seedSQL: STUDENTS_AND_SCORES_SEED,
     referenceQueries: [
@@ -382,7 +389,6 @@ export const LEVEL_CONTENT = {
   },
 
   advanced_dml_01: {
-    task: '将 students 表中城市为「北京」的学生分数提高 2 分，然后查询城市为「北京」的学生姓名和分数。返回 name、score 两列，按学生编号升序。可在一段 SQL 中用分号分隔多条语句。',
     schemaSQL: STUDENTS_SCHEMA,
     seedSQL: STUDENTS_SEED,
     referenceQueries: [
@@ -405,7 +411,6 @@ SELECT s.name, s.score FROM students AS s WHERE s.city = '北京' ORDER BY s.id`
   },
 
   advanced_dml_02: {
-    task: '删除 scores 表中 2024-2 学期成绩低于 60 分的记录，然后查询 2024-2 学期剩余的成绩记录数（列名必须为 remaining）。注意只删除 2024-2 学期的低分记录。可在一段 SQL 中用分号分隔多条语句。',
     schemaSQL: SCORES_SCHEMA,
     seedSQL: SCORES_WITH_RETAKE_SEED,
     referenceQueries: [
@@ -430,7 +435,6 @@ SELECT COUNT(score) AS remaining FROM scores WHERE term = '2024-2'`,
   },
 
   comprehensive_join_01: {
-    task: '查询 2024-1 学期成绩不低于 85 分的学生姓名、课程名称和成绩。返回 name、course_name、score 三列，按成绩从高到低排序；成绩相同按姓名升序。',
     schemaSQL: `${STUDENTS_AND_SCORES_SCHEMA}\n\n${COURSES_SCHEMA}`,
     seedSQL: `${STUDENTS_AND_SCORES_SEED}\n\n${COURSES_SEED}`,
     referenceQueries: [
@@ -450,7 +454,6 @@ SELECT COUNT(score) AS remaining FROM scores WHERE term = '2024-2'`,
   },
 
   comprehensive_join_02: {
-    task: '查询每位员工的姓名、所属部门以及直接上级的姓名（列名必须为 manager_name），没有上级的员工也要列出且上级姓名显示为空。返回 name、dept、manager_name 三列，按员工编号升序。',
     schemaSQL: EMPLOYEES_SCHEMA,
     seedSQL: EMPLOYEES_SEED,
     referenceQueries: [
@@ -472,7 +475,6 @@ SELECT COUNT(score) AS remaining FROM scores WHERE term = '2024-2'`,
   },
 
   comprehensive_subquery_01: {
-    task: '查询每门课程中成绩高于该课程平均分的成绩记录。返回 student_id、course_id、score 三列，按课程编号、学生编号升序。',
     schemaSQL: SCORES_SCHEMA,
     seedSQL: SCORES_SEED,
     referenceQueries: [
@@ -492,7 +494,6 @@ SELECT COUNT(score) AS remaining FROM scores WHERE term = '2024-2'`,
   },
 
   comprehensive_dml_01: {
-    task: '基于 students 与 scores 表，创建名为 term_2024_1_ranking 的新表，包含 student_id、name、course_id、score 四列，数据为 2024-1 学期的全部成绩记录；然后查询该表全部记录，按 student_id、course_id 升序返回。可在一段 SQL 中用分号分隔多条语句。',
     schemaSQL: STUDENTS_AND_SCORES_SCHEMA,
     seedSQL: STUDENTS_AND_SCORES_SEED,
     referenceQueries: [
@@ -528,7 +529,6 @@ SELECT student_id, name, course_id, score FROM term_2024_1_ranking ORDER BY stud
   },
 
   comprehensive_dml_02: {
-    task: '在一个事务中完成两步修改：把 2024-2 学期 C01 课程的成绩提高 5 分，把 2024-2 学期 C02 课程的成绩降低 3 分，然后提交事务；最后查询 2024-2 学期所有成绩记录（student_id、course_id、score），按学生编号、课程编号升序返回。可在一段 SQL 中用分号分隔多条语句。',
     schemaSQL: SCORES_SCHEMA,
     seedSQL: SCORES_SEED,
     referenceQueries: [
@@ -556,7 +556,6 @@ SELECT student_id, course_id, score FROM scores WHERE term = '2024-2' ORDER BY s
   },
 
   comprehensive_dml_03: {
-    task: '创建视图 course_avg_scores，包含每门课程的课程编号、课程名称和平均分（保留 1 位小数，列名必须为 avg_score）；然后查询该视图，返回 course_id、course_name、avg_score 三列，按平均分从高到低排序。可在一段 SQL 中用分号分隔多条语句。',
     schemaSQL: COURSES_AND_SCORES_SCHEMA,
     seedSQL: COURSES_AND_SCORES_SEED,
     referenceQueries: [
@@ -587,6 +586,17 @@ SELECT course_id, course_name, avg_score FROM course_avg_scores ORDER BY avg_sco
     source: syntheticSource(['courses', 'scores']),
   },
 }
+
+/** @type {Object<string, LevelContent>} */
+export const LEVEL_CONTENT = Object.fromEntries(
+  Object.entries(RAW_LEVEL_CONTENT).map(([id, content]) => [
+    id,
+    {
+      task: formatLevelTask(id),
+      ...content,
+    },
+  ]),
+)
 
 /**
  * @param {string} id

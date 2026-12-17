@@ -5,9 +5,9 @@
 
 ## 功能
 
-- **SQL 实训闯关**：24 道关卡（基础 8 / 进阶 10 / 综合 6），覆盖 7 个知识点；在浏览器内真实运行 SQLite 并基于结果集判分，支持多参考答案、错误分类、提示、重置与查看答案。
+- **SQL 实训闯关**：24 道关卡（基础 8 / 进阶 10 / 综合 6），覆盖 7 个知识点；在浏览器内真实运行 SQLite 并基于结果集判分，支持多参考答案、错误分类、提示、重置与查看答案。闯关页采用「左侧题目、右侧 SQL 工作台」双栏布局：左上角是可展开 / 收起的题目列表，默认收起为一条概览栏；点击后从左上向下展开为覆盖题面的全高抽屉，并用半透明遮罩压暗右侧工作台。抽屉内按 7 个知识点连续分段列出 24 道题，显示分组序号、各组通过进度、每题难度与通过状态；展开时自动滚动到当前题并高亮。点选另一道题会加载新关卡并自动收回，点击当前题只收起并保留编辑器草稿；点击遮罩、概览栏或按 Esc 也可收起。展开、收起、中途重开均有抽屉展开 / 折回、内容上滑进入与遮罩淡入淡出动画，并遵循系统的减少动态效果偏好。左下题面独立滚动，集中展示任务、解题辅助、参考答案与表结构。右侧依次为自适应高度的 CodeMirror 6 编辑器、执行操作栏，以及内嵌滚动的运行结果与判定区；结果区同样可折叠，执行、提交、重试或重置后自动展开。全部沿用项目现有的墨黑与粉彩视觉体系。
 - **写操作真实校验**：UPDATE / DELETE / CREATE TABLE / 事务 / CREATE VIEW 关卡在重置后的环境中重新执行并校验修改后的数据状态，只查询不修改会被判错。
-- **SQL 知识手册**：7 个知识点，包含讲解、示例、常见错误、出处，支持搜索与直达关卡。
+- **SQL 知识手册**：以[菜鸟教程 SQL 教程](https://www.runoob.com/sql/sql-tutorial.html)为学习线索，整合为 7 个知识点、52 个教材分点、37 个可执行示例。知识点与关卡、错题本的标签一致；每个知识点按《数据库系统概论》相关章节标注教材定位，用分点精讲、SQL 语法片段、合成数据示例和易错点组织内容，并注明 MySQL / SQL Server 方言与 SQLite 的差异。支持多关键词全字段检索、搜索结果卡片、上下知识点切换与直达实训关卡。
 - **错题复练**：答错自动收录，按知识点与掌握状态筛选，复练通过后更新掌握状态。
 - **学习分析**：完成率、正确率、知识点掌握度、难度完成率、薄弱知识点与推荐练习，全部由真实提交记录派生；没有提交记录时显示“数据不足”空状态。
 - **Chart.js 柱状图**：按需动态引入，只注册柱状图所需组件；无数据时不渲染图表。
@@ -37,15 +37,16 @@ npm run build    # 构建离线单文件到 dist/
 ## 验证
 
 ```bash
-npm run test                # 关卡判分 + 统计派生 + 备份回归
+npm run test                # 关卡判分 + 统计派生 + 备份 + 知识手册回归
 npm run test:levels         # 24 关判分回归（生成 docs/level-regression.md 与 docs/level-review.md）
 npm run test:stats          # 统计派生空态与一致性回归
 npm run test:backup         # JSON 备份导出/导入回归
+npm run test:handbook       # 知识手册标签/结构/检索回归 + 37 条示例逐条 SQLite 执行
 npm run acceptance:offline  # 无头浏览器 file:// 离线验收（需本机 Chromium 内核浏览器）
 npm run capture:demo        # 重新抓取 docs/demo-assets 下的演示截图
 ```
 
-当前结果：关卡判分 175/175 断言、130/130 检查；统计 59/59；备份 52/52；离线浏览器验收在 Edge 159 上 36/36 通过，全程无网络请求、无 console 错误。`acceptance:offline` 会直接打开已构建的 `dist/index.html`，在断网模拟下验证 SQL 执行、判分、错题本、图表、备份导入导出与刷新持久化；请先执行 `npm run build`，可用 `BROWSER_PATH` 指定浏览器。
+当前结果：关卡判分 175/175 断言、130/130 检查；统计 59/59；备份 52/52；知识手册 304/304，37/37 示例全部在独立 SQLite 内存库执行；离线浏览器验收在 Edge 159 上 36/36 通过，全程无网络请求、无 console 错误。`acceptance:offline` 会直接打开已构建的 `dist/index.html`，在断网模拟下验证 SQL 执行、判分、错题本、图表、备份导入导出与刷新持久化；请先执行 `npm run build`，可用 `BROWSER_PATH` 指定浏览器。
 
 > 说明：项目规划中的 Vitest 覆盖率与 ESLint 脚本尚未接入；当前回归由 Node 原生脚本实现，详见根目录 `AGENT.md` 中的说明。
 
@@ -55,13 +56,13 @@ npm run capture:demo        # 重新抓取 docs/demo-assets 下的演示截图
 src/
   components/   AppNav, AppTopBar, AppToast, EmptyState, ResultTable, SqlEditor, BarChart, DataBackupPanel, ProgressRing
   composables/  useToast, useUiState, useEscapeKey
-  data/         levels.js, levelConfigs.js, datasets.js, handbook.js
+  data/         levels.js, levelConfigs.js, datasets.js, handbook/（index.js + 按知识点拆分的 7 个内容模块）
   engine/       sqlEngine.js, sqlWorker.js, sqliteRunner.js, judge/*, workerProtocol.js
   storage/      db.js, index.js, piniaPersistence.js, backup.js
   stores/       levels.js, progress.js, mistakes.js, stats.js, backup.js
   utils/        format.js
   views/        HomeView, ManualView, QuestView, WrongBookView, AnalysisView
-scripts/        build-wasm-base64, level-regression, stats-regression, backup-regression,
+scripts/        build-wasm-base64, level-regression, stats-regression, backup-regression, handbook-regression,
                 offline-acceptance, capture-demo
 docs/           TeleAgent 使用记录、逐题核验记录、判分回归记录
 ```

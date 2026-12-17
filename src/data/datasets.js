@@ -24,6 +24,18 @@ export const STUDENTS_SEED = `INSERT INTO students (id, name, gender, age, city,
   (9, '周洁', '女', 20, NULL, 84),
   (10, '吴昊', '男', 19, '上海', 67);`
 
+export const HERO_FATHERS_STUDENTS_SEED = `INSERT INTO students (id, name, gender, age, city, score) VALUES
+  (1, '钢卫国', '男', 48, '北京', 92),
+  (2, '灭建国', '男', 54, '泰坦星', 99),
+  (3, '浩志强', '男', 46, '北京', 88),
+  (4, '鹰振华', '男', 47, '深圳', 84),
+  (5, '雷援朝', '男', 52, '上海', 95),
+  (6, '蚁富贵', '男', 44, '上海', 81),
+  (7, '美爱民', '男', 55, '北京', 90),
+  (8, '奇跃进', '男', 50, '成都', 89),
+  (9, '蛛守业', '男', 45, '广州', 86),
+  (10, '豹复兴', '男', 49, '瓦坎达', 93);`
+
 export const ENROLLMENTS_SCHEMA = `CREATE TABLE enrollments (
   student_id INTEGER NOT NULL,
   course_id TEXT NOT NULL,
