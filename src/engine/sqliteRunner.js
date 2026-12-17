@@ -1,6 +1,6 @@
 /**
- * sql.js 执行结果提取：sql.js 对零行 SELECT 会返回空数组，
- * 这里用 prepared statement 补齐列名，保证空结果也能参与列数比对。
+ * sql.js 执行结果提取：通过语句迭代器逐条执行 SQL，
+ * 保留最后一条查询的列名（包括零行 SELECT），并避免对 DDL/DML 重复 prepare。
  */
 
 const SYNTAX_ERROR_PATTERN = /syntax error|incomplete input|unrecognized token/i
@@ -25,16 +25,28 @@ export function classifySqlError(message) {
  * @returns {{columns: string[], rows: Array<Array<*>>}}
  */
 export function readStatementResult(db, sql) {
-  const resultSets = db.exec(sql)
-  if (resultSets.length) {
-    const lastResult = resultSets[resultSets.length - 1]
-    return { columns: lastResult.columns, rows: lastResult.values }
+  const text = typeof sql === 'string' ? sql : String(sql ?? '')
+  if (!text.trim()) return { columns: [], rows: [] }
+
+  const statements = db.iterateStatements(text)
+  let lastResult = null
+  let current = statements.next()
+  while (!current.done) {
+    const statement = current.value
+    try {
+      const columns = statement.getColumnNames()
+      if (columns.length) {
+        const rows = []
+        while (statement.step()) rows.push(statement.get())
+        lastResult = { columns, rows }
+      } else {
+        statement.step()
+      }
+    } finally {
+      statement.free()
+    }
+    current = statements.next()
   }
 
-  const statement = db.prepare(sql)
-  try {
-    return { columns: statement.getColumnNames(), rows: [] }
-  } finally {
-    statement.free()
-  }
+  return lastResult || { columns: [], rows: [] }
 }

@@ -1,4 +1,6 @@
 <script setup>
+import { Inbox } from 'lucide-vue-next'
+
 defineProps({
   title: {
     type: String,
@@ -9,27 +11,22 @@ defineProps({
     default: '',
   },
   icon: {
-    type: String,
-    default: '',
+    type: Object,
+    default: null,
+  },
+  /** 卡片内的空态不再需要虚线外框 */
+  flush: {
+    type: Boolean,
+    default: false,
   },
 })
 </script>
 
 <template>
-  <div class="empty-state" role="status">
-    <svg
-      v-if="icon"
-      class="empty-state-icon"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.6"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <path :d="icon" />
-    </svg>
+  <div class="empty-state" :class="{ 'is-flush': flush }" role="status">
+    <span class="empty-state-icon" aria-hidden="true">
+      <component :is="icon || Inbox" />
+    </span>
     <p class="empty-state-title">{{ title }}</p>
     <p v-if="description" class="empty-state-description">{{ description }}</p>
     <div v-if="$slots.default" class="empty-state-actions">
@@ -43,38 +40,54 @@ defineProps({
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.4rem;
-  padding: 2.5rem 1.5rem;
-  border: 1px dashed var(--color-border-hover);
-  border-radius: 10px;
-  background: var(--color-background-soft);
-  color: var(--color-text);
+  gap: 8px;
+  padding: 40px 24px;
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
   text-align: center;
 }
 
+.empty-state.is-flush {
+  padding: 28px 16px;
+  border: none;
+  background: transparent;
+}
+
 .empty-state-icon {
-  width: 32px;
-  height: 32px;
-  color: var(--color-border-hover);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: var(--bg-subtle);
+  color: var(--text-3);
+}
+
+.empty-state-icon :deep(svg) {
+  width: 20px;
+  height: 20px;
 }
 
 .empty-state-title {
-  font-size: 1rem;
+  font-size: 15px;
   font-weight: 600;
-  color: var(--color-heading);
+  color: var(--text-1);
 }
 
 .empty-state-description {
-  max-width: 32rem;
-  font-size: 0.875rem;
-  opacity: 0.75;
+  max-width: 30rem;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-2);
 }
 
 .empty-state-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.75rem;
-  margin-top: 0.6rem;
+  gap: 8px;
+  margin-top: 8px;
 }
 </style>

@@ -1,7 +1,7 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 
-import { useLevelsStore } from './levels'
+import { useLevelsStore } from './levels.js'
 
 /**
  * @typedef {Object} LevelRecord
@@ -29,7 +29,7 @@ export const useProgressStore = defineStore('progress', () => {
   const lastLevelId = ref(null)
 
   const passedCount = computed(
-    () => Object.values(records.value).filter((record) => record.passed).length,
+    () => levels.list.filter((level) => records.value[level.id]?.passed === true).length,
   )
 
   const completionRate = computed(() => {

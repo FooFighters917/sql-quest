@@ -7,7 +7,7 @@ export const TOAST_TYPES = Object.freeze({
 
 const TOAST_DEFAULT_MESSAGE = Object.freeze({
   [TOAST_TYPES.CORRECT]: '回答正确，继续保持',
-  [TOAST_TYPES.WRONG]: '回答错误，检查一下再试一次',
+  [TOAST_TYPES.WRONG]: '还差一点，对照反馈再试一次',
 })
 
 const TOAST_DURATION_MS = 2600

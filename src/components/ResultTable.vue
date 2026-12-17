@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import { CircleAlert, CircleCheck, Clock, Table2 } from 'lucide-vue-next'
 
 import { formatCellForDisplay } from '../engine/judge/normalize'
 
@@ -24,27 +25,39 @@ const isEmpty = computed(() => props.result?.status === 'empty')
 
 <template>
   <section class="quest-result">
-    <p v-if="!result" class="quest-result-placeholder">
-      执行查询后，列名、数据行、行数与耗时将显示在这里。
-    </p>
+    <div v-if="!result" class="quest-result-placeholder">
+      <Table2 />
+      <p>写好 SQL 后点击「执行查询」，结果会显示在这里。</p>
+    </div>
 
     <template v-else-if="isError">
       <div class="quest-result-error" role="alert">
-        <span class="quest-result-badge">{{ result.errorCategory }}</span>
+        <div class="quest-result-error-head">
+          <CircleAlert />
+          <span class="tag is-danger">{{ result.errorCategory }}</span>
+          <span class="quest-result-meta">耗时 {{ result.durationMs }} ms</span>
+        </div>
         <p class="quest-result-message">{{ result.message }}</p>
-        <p class="quest-result-meta">耗时 {{ result.durationMs }} ms</p>
       </div>
     </template>
 
     <template v-else>
-      <p class="quest-result-meta">
-        <span v-if="isEmpty">查询成功，但没有返回数据（0 行）</span>
-        <span v-else>共 {{ result.rowCount }} 行 · {{ columns.length }} 列</span>
-        <span> · 耗时 {{ result.durationMs }} ms</span>
-      </p>
+      <div class="quest-result-bar">
+        <span class="tag" :class="isEmpty ? 'is-butter' : 'is-mint'">
+          <CircleCheck v-if="!isEmpty" />
+          {{ isEmpty ? '0 行' : `${result.rowCount} 行` }}
+        </span>
+        <span class="tag">{{ columns.length }} 列</span>
+        <span class="quest-result-meta">
+          <Clock />
+          耗时 {{ result.durationMs }} ms
+        </span>
+      </div>
 
-      <div v-if="columns.length" class="quest-result-table-wrap">
-        <table class="quest-result-table">
+      <p v-if="isEmpty" class="quest-result-empty">查询执行成功，但没有返回任何数据行。</p>
+
+      <div v-if="columns.length" class="table-wrap quest-result-table-wrap">
+        <table class="data-table quest-result-table">
           <thead>
             <tr>
               <th v-for="column in columns" :key="column" scope="col">{{ column }}</th>
@@ -52,7 +65,11 @@ const isEmpty = computed(() => props.result?.status === 'empty')
           </thead>
           <tbody>
             <tr v-for="(row, rowIndex) in visibleRows" :key="rowIndex">
-              <td v-for="(column, columnIndex) in columns" :key="column" :class="{ 'is-null': row[columnIndex] === null }">
+              <td
+                v-for="(column, columnIndex) in columns"
+                :key="column"
+                :class="{ 'is-null': row[columnIndex] === null }"
+              >
                 {{ formatCellForDisplay(row[columnIndex]) }}
               </td>
             </tr>
@@ -60,8 +77,8 @@ const isEmpty = computed(() => props.result?.status === 'empty')
         </table>
       </div>
 
-      <p v-if="hiddenRowCount" class="quest-result-meta">
-        为保证流畅，仅显示前 {{ maxRows }} 行，另有 {{ hiddenRowCount }} 行未展示。
+      <p v-if="hiddenRowCount" class="quest-result-footnote">
+        为了保证页面流畅，这里只显示前 {{ maxRows }} 行，还有 {{ hiddenRowCount }} 行未展示。
       </p>
     </template>
   </section>
@@ -71,84 +88,106 @@ const isEmpty = computed(() => props.result?.status === 'empty')
 .quest-result {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 12px;
+  min-width: 0;
 }
 
 .quest-result-placeholder {
-  padding: 1.5rem;
-  border: 1px dashed var(--color-border-hover);
-  border-radius: 10px;
-  background: var(--color-background-soft);
-  font-size: 0.875rem;
-  opacity: 0.7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 44px 20px;
+  border-radius: var(--radius-inner);
+  background: var(--bg-subtle);
+  color: var(--text-2);
+  font-size: 13px;
+  text-align: center;
+}
+
+.quest-result-placeholder :deep(svg) {
+  width: 22px;
+  height: 22px;
+  color: var(--text-3);
 }
 
 .quest-result-error {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-  padding: 1rem;
-  border: 1px solid rgba(220, 38, 38, 0.4);
-  border-radius: 10px;
-  background: rgba(220, 38, 38, 0.08);
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--radius-inner);
+  background: var(--danger-bg);
 }
 
-.quest-result-badge {
-  align-self: flex-start;
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  background: rgba(220, 38, 38, 0.16);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  color: rgb(185, 28, 28);
+.quest-result-error-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quest-result-error-head :deep(svg) {
+  width: 16px;
+  height: 16px;
+  color: var(--danger);
+}
+
+.quest-result-error-head .tag {
+  background: var(--bg-card);
 }
 
 .quest-result-message {
-  font-size: 0.875rem;
-  color: rgb(153, 27, 27);
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--danger);
+  word-break: break-word;
+}
+
+.quest-result-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .quest-result-meta {
-  font-size: 0.8125rem;
-  opacity: 0.7;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.quest-result-meta :deep(svg) {
+  width: 13px;
+  height: 13px;
+}
+
+.quest-result-empty {
+  padding: 20px;
+  border-radius: var(--radius-inner);
+  background: var(--bg-subtle);
+  color: var(--text-2);
+  font-size: 13px;
+  text-align: center;
 }
 
 .quest-result-table-wrap {
-  max-height: 420px;
-  overflow: auto;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
+  max-height: 440px;
 }
 
-.quest-result-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.8125rem;
-}
-
-.quest-result-table th,
 .quest-result-table td {
-  padding: 0.45rem 0.7rem;
-  border-bottom: 1px solid var(--color-border);
-  text-align: left;
-  white-space: nowrap;
-}
-
-.quest-result-table th {
-  position: sticky;
-  top: 0;
-  background: var(--color-background-mute);
-  font-weight: 600;
-  color: var(--color-heading);
-}
-
-.quest-result-table tbody tr:last-child td {
-  border-bottom: none;
+  font-variant-numeric: tabular-nums;
 }
 
 .quest-result-table td.is-null {
+  color: var(--text-3);
   font-style: italic;
-  opacity: 0.5;
+}
+
+.quest-result-footnote {
+  font-size: 12px;
+  color: var(--text-2);
 }
 </style>

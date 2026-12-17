@@ -9,13 +9,21 @@
     "build": "vite build",
     "prebuild": "node scripts/build-wasm-base64.mjs",
     "preview": "vite preview",
-    "test:levels": "node scripts/level-regression.mjs"
+    "test": "node scripts/level-regression.mjs && node scripts/stats-regression.mjs && node scripts/backup-regression.mjs",
+    "test:levels": "node scripts/level-regression.mjs",
+    "test:stats": "node scripts/stats-regression.mjs",
+    "test:backup": "node scripts/backup-regression.mjs",
+    "acceptance:offline": "node scripts/offline-acceptance.mjs",
+    "capture:demo": "node scripts/capture-demo.mjs"
   },
   "dependencies": {
     "@codemirror/lang-sql": "^6.10.0",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.3",
+    "@lezer/highlight": "^1.2.5",
+    "chart.js": "^4.6.3",
     "codemirror": "^6.0.2",
+    "lucide-vue-next": "^1.0.0",
     "pinia": "^4.1.0",
     "sql.js": "^1.17.0",
     "vue": "^3.5.47",

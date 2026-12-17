@@ -1,9 +1,10 @@
 import { computed } from 'vue'
 import { defineStore } from 'pinia'
 
-import { useLevelsStore } from './levels'
-import { useMistakesStore } from './mistakes'
-import { useProgressStore } from './progress'
+import { DIFFICULTY, DIFFICULTY_LABELS } from '../data/levels.js'
+import { useLevelsStore } from './levels.js'
+import { useMistakesStore } from './mistakes.js'
+import { useProgressStore } from './progress.js'
 
 /**
  * @typedef {Object} KnowledgeMastery
@@ -23,6 +24,15 @@ import { useProgressStore } from './progress'
  * @property {number} unmasteredCount 该知识点未掌握错题数
  */
 
+/**
+ * @typedef {Object} DifficultyMastery
+ * @property {string} difficulty 难度枚举值
+ * @property {string} label 难度中文名
+ * @property {number} total 该难度下关卡总数
+ * @property {number} passed 该难度下已通过关卡数
+ * @property {number} rate 完成率，passed / total
+ */
+
 const WEAK_KNOWLEDGE_POINT_LIMIT = 3
 
 export const useStatsStore = defineStore('stats', () => {
@@ -32,6 +42,10 @@ export const useStatsStore = defineStore('stats', () => {
 
   const totalSubmissions = computed(() => progress.submissions.length)
 
+  const passedSubmissions = computed(
+    () => progress.submissions.filter((entry) => entry.passed).length,
+  )
+
   const completionRate = computed(() => {
     const total = levels.totalCount
     if (!total) return 0
@@ -40,9 +54,23 @@ export const useStatsStore = defineStore('stats', () => {
 
   const accuracyRate = computed(() => {
     if (!totalSubmissions.value) return null
-    const passedCount = progress.submissions.filter((entry) => entry.passed).length
-    return passedCount / totalSubmissions.value
+    return passedSubmissions.value / totalSubmissions.value
   })
+
+  /** @returns {DifficultyMastery[]} */
+  const difficultyMastery = computed(() =>
+    Object.values(DIFFICULTY).map((difficulty) => {
+      const group = levels.list.filter((level) => level.difficulty === difficulty)
+      const passed = group.filter((level) => progress.isPassed(level.id)).length
+      return {
+        difficulty,
+        label: DIFFICULTY_LABELS[difficulty] || difficulty,
+        total: group.length,
+        passed,
+        rate: group.length ? passed / group.length : 0,
+      }
+    }),
+  )
 
   /** @returns {KnowledgeMastery[]} */
   const knowledgeMastery = computed(() => {
@@ -94,7 +122,9 @@ export const useStatsStore = defineStore('stats', () => {
   return {
     completionRate,
     accuracyRate,
+    passedSubmissions,
     totalSubmissions,
+    difficultyMastery,
     knowledgeMastery,
     weakKnowledgePoints,
     recommendedLevels,

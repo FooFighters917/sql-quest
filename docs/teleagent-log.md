@@ -134,3 +134,110 @@
 - 阶段 6（HTTP preview + browser_use）：提交 `SELECT id FROM students` 后错题本出现 1 条未掌握错题；未掌握筛选命中；复练横幅出现，提交正确 SQL 后判定通过；错题转为已掌握并记录“复练 1 次 / 复练通过时间”；刷新后状态保持。
 - 阶段 5（HTTP preview + CDP）：7 个分类与 `LEVEL_META` 的 7 个知识点完全对应且均含示例、常见错误、出处；搜索 `JOIN` 命中“多表连接”，无意义关键词显示空态；点击“两表内连接”后闯关页下拉框选中 `advanced_join_01`（内容未配置），点击“分组计数”直达对应关卡。
 
+
+## 环节 I：学习分析 + Chart.js 可视化（阶段 7）
+
+- **时间**：2026-12-15
+- **提示词原文**（本轮用户任务，原文摘录）：「阶段 7：学习分析 + 可视化（第 5 周）- [ ] 完成率、正确率、知识点掌握度（全部由真实记录派生）- [ ] 记录不足时显示明确空状态提示 - [ ] Chart.js 柱状图（按需引入）- 验收：指标与实际操作一致，无虚构数据」
+- **AI 输出摘要**：
+  - 复查 `src/stores/stats.js`，补充 `passedSubmissions` 与 `difficultyMastery`；完成率 = 已通过关卡 / 24，正确率 = 通过提交 / 总提交（无提交返回 `null`），知识点掌握度 = 某知识点已通过关卡 / 该知识点关卡总数，薄弱点取前 3 个。
+  - 新增 `src/components/BarChart.vue`：组件内动态 `import('chart.js')`，只注册 BarController、BarElement、CategoryScale、LinearScale、Tooltip；主题切换时重新绘制。
+  - 重写 `AnalysisView.vue`：空态只显示 EmptyState；有记录时展示四张指标卡、知识点掌握度与难度完成率两张柱状图、薄弱知识点、建议练习、知识点明细、最近提交和来源脚注。
+  - 新增 `scripts/stats-regression.mjs`：覆盖空态、一次失败/通过提交、重复提交、未知关卡记录、错题合并/撤销掌握、24 关全部通过和 `$reset`；59/59 通过。
+- **人工修改内容**：本环节未发生用户人工代码改写；AI 在实现后自查并在浏览器中核对统计口径（1 次提交 → 完成率 4.2%、正确率 100%；4 次提交 → 完成率 8.3%、正确率 50%、错题掌握率 50%），结果与操作一致。
+- **修改比例**：新增 BarChart.vue 与统计回归脚本；重写 AnalysisView.vue；扩展 stats store。
+- **修改原因**：阶段 7 的验收点是“指标与实际操作一致、无虚构数据、记录不足有明确空态”，因此把口径集中到 stats store，并用回归和浏览器双重验证。
+
+## 环节 J：24 关补齐与写操作判分（阶段 8）
+
+- **时间**：2026-12-15
+- **提示词原文**（本轮用户任务，原文摘录）：「阶段 8：内容补齐与交付（第 5–6 周）- [ ] 关卡补至 24 道（基础 8 / 进阶 10 / 综合 6），逐题人工核验 - [ ] 内置数据 ≥ 20 条，脱敏/合成标注」
+- **AI 输出摘要**：
+  - 调整 `LEVEL_META` 为 8 / 10 / 6：保留原有 8 道基础关内容，移除无内容的 `basic_group_01`、`basic_dml_01`，新增 `advanced_group_03`、`advanced_dml_02` 等 16 关内容，24 关全部配置。
+  - 抽取 `src/data/datasets.js`：students 10、enrollments 10、courses 5、scores 30、employees 8，共 63 条基础合成记录；每关 `source` 与首页均标注合成教学样例；`advanced_dml_02` 另带 1 条 2024-1 学期低分记录，用于检验删除范围。
+  - 扩展 `judgeSubmission`：新增 `reset` 回调与关卡可选 `verifyQuery`；每条参考/学生 SQL 前重置，学生 SQL 执行后运行校验查询，结果集与修改后状态都一致才通过。覆盖 5 道写操作关卡（UPDATE / DELETE / CREATE TABLE / 事务 / 视图）。
+  - 修正 `sqliteRunner.readStatementResult`：改用 `db.iterateStatements` 逐条执行，保留零行 SELECT 列名，并避免 DDL/DML 被二次 prepare；回归中发现 `CREATE TABLE AS` 会被重复执行报“table already exists”，修改后通过。
+  - 扩展 `scripts/level-regression.mjs`：为 24 关生成参考用例、48 条错误写法用例与项目检查，输出 `docs/level-regression.md` 和 `docs/level-review.md`；总断言 175/175，项目检查 130/130。
+  - 在 `QuestView` 判分时传入 `reset: () => engine.reset()`。
+- **人工修改内容**：本环节未发生用户代码改写；用户在任务中明确“不要违反相关规范随意更改”，AI 据此保留原有 8 关的数据与判分，不改动 AGENTS 硬约束。上述 sqliteRunner 问题属于 AI 自查修复，非人工纠正。
+- **修改比例**：修改 `levelConfigs.js`、`levels.js`、`judge/index.js`、`judge/feedback.js`、`sqliteRunner.js`、`QuestView.vue`、`level-regression.mjs`，新增 `datasets.js`；16 关内容与 48 条错误用例；未改动原基础 8 关的判分规则。
+- **修改原因**：关卡数量和难度分布是内容验收项；写操作关卡若只比较 SELECT 结果，可被“只计算不修改”骗过，因此增加修改后状态校验。
+
+> 逐题核验：`docs/level-review.md` 为 24 关逐题列出任务、参考答案与真实结果快照；AI 编程助手已逐题核对参考输出与题目描述，项目负责人可在提交前按该清单做最后人工抽查。
+
+## 环节 K：JSON 备份、首页与离线验收（阶段 8）
+
+- **时间**：2026-12-15
+- **提示词原文**（本轮用户任务，原文摘录）：「- [ ] JSON 备份导出/导入功能 - [ ] 离线单文件最终验收（多浏览器、断网、双击）」
+- **AI 输出摘要**：
+  - 新增 `src/storage/backup.js`、`src/stores/backup.js`、`src/components/DataBackupPanel.vue`，重写 `HomeView.vue`：首页展示真实进度、模块入口、备份面板与数据说明。
+  - 导出只包含 records / submissions / mistakes / meta；导入校验 app、format、schemaVersion，过滤不属于当前 24 关的条目，确认面板展示数量后才用函数式 `$patch` 覆盖（避免对象深度合并导致旧记录残留）。
+  - 新增 `scripts/backup-regression.mjs`：覆盖导出、解析、非法文件、未知关卡过滤、空备份覆盖、刷新后持久化等；52/52 通过。
+  - 新增 `scripts/offline-acceptance.mjs`：以 CDP 控制无头浏览器，断网下用 `file://` 打开 `dist/index.html`，自动走通空态、SQL 执行、提交、分析、错题本、DML 校验、备份导出/导入、刷新持久化；Edge 159 与 Chromium 151 各 36/36 项通过，全程无非本地网络请求、无 console 错误。
+  - 新增 `scripts/capture-demo.mjs`，抓取 19 张演示截图到 `docs/demo-assets/`。
+- **人工修改内容**：无用户代码改写；AI 在回归中发现并自行修复了备份导入 `$patch` 深度合并导致空备份无法清空旧记录的问题（非人工纠正）。
+- **修改比例**：新增 3 个业务文件、重写首页；新增 3 个脚本与 19 张演示截图；修改 package.json 的脚本入口。
+- **修改原因**：备份是学习记录迁移/恢复的唯一通道，必须“校验—确认—覆盖”且出错不破坏原数据；离线验收是单文件交付的核心风险点。
+
+## 环节 L：交付文档与演示材料（阶段 8）
+
+- **时间**：2026-12-15
+- **提示词原文**（本轮用户任务，原文摘录）：「- [ ] 痛点与设计文档（≤5 页）、操作说明（≤3 页）、演示视频（3–5 分钟）- [ ] TeleAgent 使用记录整理（≥3 个核心环节、3–5 条提示词、1 个人工纠正案例）」
+- **AI 输出摘要**：
+  - 编写 `docs/痛点与设计文档.md`（生成 DOCX/PDF，经渲染核对为 4 页）与 `docs/操作说明.md`（生成 DOCX/PDF，经渲染核对为 2 页）。
+  - 编写 `docs/演示视频脚本.md` 与 `scripts/build-demo-video.py`，用演示截图与 Python/Pillow + ffmpeg 生成 `docs/demo/sql-quest-demo.webm`（4 分 35 秒、1280×816、2 fps、VP8、无音轨字幕版）。
+  - 编写 `docs/acceptance.md`，汇总回归、浏览器验收、数据与限制；更新 `README.md` 与 `docs/AGENT.md`（补充 verifyQuery、datasets.js 与实际测试入口说明）。
+- **人工修改内容**：无用户代码改写；文档与视频由 AI 生成后进行了渲染/播放检查。
+- **修改比例**：新增设计文档、操作说明、演示视频脚本与验收记录（Markdown + DOCX/PDF），新增 `build-docs.py`、`build-demo-video.py` 与 1 个 WebM 视频；README 与 AGENTS 文档更新。
+- **修改原因**：阶段 8 要求文档、视频与使用记录完整交付，且页面数、视频时长需满足上限。
+
+## 环节 M：界面视觉重构与措辞调整
+
+- **时间**：2026-12-17
+- **提示词原文**（本轮用户任务，原文摘录）：「查看根目录下的ui_design.md 完全重构项目的uidesign」「继续更改 现在安装lucide的包」「项目内的措辞也改善一下 完全脱离demo场景 措辞面向用户」「给我把ui设计对齐这样 目前的配色ai味道还是太重了」（附参考图）「先别验证了，继续改，首页可以用点不规则图形，来体现设计感」「然后加上不规则形状的动画先，然后就收尾」「问题是没有动画」（附首页主卡片红框截图）「绿色模块下的动画太他妈丑了 换一个」「现在是越界了，继续修，绿色卡片那边可以换一种动画和形状」「你紫色卡片动画的超界和绿色卡片换个形状都没做啊」「别用那逼椭圆了，换一类型的在绿色卡片上」
+- **AI 输出摘要**：
+  - 按 `ui_design.md` 的 Bento Grid、墨黑主色与粉彩卡片方向重做视觉：`src/assets/base.css` 增加浅色/深色两套设计令牌（墨黑主色，薄荷/粉/奶油/淡紫/天蓝粉彩底色及深一档装饰色），`index.html` 增加首屏主题防闪烁脚本；按用户后续提供的参考图把配色改为墨黑 + 粉彩纯色卡片。
+  - 布局与组件：新增 `AppTopBar`、`ProgressRing`、`useUiState`（侧栏折叠等界面状态，localStorage 记忆）、`useEscapeKey`、`utils/format.js`；重写 `AppNav`（可折叠侧栏、主题切换）、`AppToast`、`EmptyState`、`ResultTable`、`SqlEditor`、`BarChart`、`DataBackupPanel` 及五个视图页的结构与样式；按用户要求安装 `lucide-vue-next@1.0.0`，替换原有图标。
+  - 措辞：视图与提示文案去除演示/竞赛场景表述，面向学习者（如备份按钮改为“导出备份 / 导入备份”，错题提示改为“还差一点，对照反馈再试一次”等）。
+  - 首页不规则图形：进度环色块、四张快捷入口卡角部色块与图标底块、卡片标题图标底块用 CSS `border-radius` 绘制，并以 `home-blob-morph`（轮廓形变 + 倾斜 + 缩放）动画。主卡片标题装饰经用户多轮反馈最终换掉椭圆类色块，改为标题下方一条手绘波浪线 `home-hero-title-wave`（横向重复的 SVG 波形遮罩，靠遮罩位移让波纹持续向右流动，2s 线性循环）。进度环色块收窄为贴着环的一圈（`inset: -6px -7px -7px -9px`，倾斜 3.5°、缩放 1.05），形变最远点仍留在卡片内边距以内，不越过卡片边缘、说明文字与分隔线。
+  - 未按 `ui_design.md` 第 8 节的 React + TS + Tailwind + shadcn/ui 方案更换框架，保留 Vue 3 + Pinia + vue-router，只做界面重构。
+  - 更新 `scripts/offline-acceptance.mjs` 与 `scripts/capture-demo.mjs` 中依赖旧界面结构的等待条件与按钮文案；离线验收新增柱状图柱形像素检查（按 `--chart-bar` 令牌取值）。
+- **人工修改内容**：本环节没有用户直接改写代码。用户通过多轮提示词与截图调整方向：指定安装 Lucide、要求措辞脱离演示场景、要求按参考图对齐配色、要求首页加入不规则图形及动画，并在查看动画效果后否定原动画（“太丑了”）、指出色块被卡片边缘裁切（“越界了”），随后又指出进度环色块动画越界与主卡片形状未真正更换（“你紫色卡片动画的超界和绿色卡片换个形状都没做啊”），并对圆角长条造型明确否定（“别用那逼椭圆了，换一类型的在绿色卡片上”），促成最终改为波浪线造型。AI 自查修复：离线验收柱状图像素检查十六进制切片下标错误（`[1,3,5]` 取 R/G/B 错位，改为 `[0,2,4]`）；动画关键帧编辑时一度误留悬空选择器；整页截图工具 `captureBeyondViewport` 导致侧栏宽度过渡的截图假象（改为撑高视口截图后消失，非产品问题）。
+- **修改比例**：修改 22 个已跟踪文件（+4243 / −2056 行），新增 5 个文件（`AppTopBar.vue`、`ProgressRing.vue`、`useUiState.js`、`useEscapeKey.js`、`utils/format.js`）；`engine` 仅 `judge/feedback.js` 2 处措辞调整，`storage`、`data` 与判分规则未改动。
+- **修改原因**：用户要求按 `ui_design.md` 重构界面并改用参考图风格，同时改善面向用户的措辞；首页需保留不规则图形与动画的视觉特色，且不得遮挡或越出卡片内容。
+
+## 阶段 7–8 整体验证记录
+
+- `npm run test`：关卡 175/175 断言、130/130 检查；统计 59/59；备份 52/52；退出码 0。
+- `npm run build`：`dist/index.html 1,890.63 kB（gzip 757.94 kB）`；`dist/` 仅 `index.html` 与 `favicon.ico`。
+- `npm run acceptance:offline`：Edge 159 与 Chromium 151 各 36/36 通过；无网络请求、无 console 错误。
+- `npm run capture:demo`：19 张演示截图；`scripts/build-demo-video.py` 生成 4 分 35 秒 WebM 视频。
+- 限制：本机仅有 Edge 与 Chromium，Firefox/Safari 未做自动化验收；演示视频无音轨，使用字幕讲解。
+
+## TeleAgent 使用记录整理（交付汇总）
+
+### 核心环节（3 个主环节）
+
+| 环节 | 内容 | 关键产出 |
+| --- | --- | --- |
+| 环节 I | 阶段 7 学习分析 + Chart.js 可视化 | stats store、BarChart、AnalysisView、59/59 统计回归 |
+| 环节 J | 阶段 8 24 关补齐 + 写操作判分 | 24 关（8/10/6）、datasets.js、verifyQuery、175/175 关卡回归、level-review.md |
+| 环节 K | 阶段 8 JSON 备份 + 离线验收 | 备份模块、首页、52/52 备份回归、Edge/Chromium 各 36/36 离线验收 |
+
+### 提示词（3–5 条）
+
+1. 「扫描项目，完成以下任务并给项目，并修改或添加前端页面，完善整体功能，我给你完全权限，不要违反相关规范随意更改。」（本次任务总提示）
+2. 「阶段 7：学习分析 + 可视化……完成率、正确率、知识点掌握度（全部由真实记录派生）……记录不足时显示明确空状态提示……Chart.js 柱状图（按需引入）……验收：指标与实际操作一致，无虚构数据。」（本轮任务原文摘录）
+3. 「阶段 8：内容补齐与交付……关卡补至 24 道（基础 8 / 进阶 10 / 综合 6），逐题人工核验；内置数据 ≥ 20 条，脱敏/合成标注；JSON 备份导出/导入功能；离线单文件最终验收（多浏览器、断网、双击）。」（本轮任务原文摘录）
+4. 「主线程只发消息、渲染结果，Worker 负责一切 SQLite 操作……判分引擎分四层（执行、结构比对、内容规范化比对、多参考答案）……首批 8 道基础关卡与回归测试。」（历史环节 E 的提示词摘录）
+5. 「按项目规范只使用 npm……禁止 CDN、远程字体、远程 API……三栏布局……执行、提交、重试、重置、提示、查看答案六个操作齐全。」（历史环节 F 的提示词摘录）
+
+### 人工纠正案例（1 个）
+
+- 环节 B：AI 初次按“清理脚手架”的要求准备删除脚手架示例文件（HelloWorld.vue、TheWelcome.vue、WelcomeItem.vue、icons/*、AboutView.vue、logo.svg），被用户明确驳回；用户限定只允许删除示例视图，禁止删除/重命名 main.js、App.vue、src/router、src/stores、vite.config.*、package.json、index.html。AI 按用户意见全部保留这些文件（它们已无 import 引用，不进入构建产物）。详见上文环节 B。
+- 补充约束（本轮）：用户在给出完全权限的同时要求“不要违反相关规范随意更改”。AI 将其作为实施约束：没有改写 AGENTS 的硬约束，没有删除既有基础 8 关数据，也没有通过跳过或修改测试来让流水线变绿。
+
+### AI 自查（非人工纠正，供区分）
+
+- `readStatementResult` 对 DDL/DML 二次 prepare 导致 CREATE TABLE 报“table already exists”，由关卡回归脚本发现并修复。
+- 备份导入用对象式 `$patch` 合并导致空备份无法清空旧记录，由备份回归发现并改为函数式 `$patch`。

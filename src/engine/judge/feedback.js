@@ -18,7 +18,7 @@ export function buildSyntaxErrorFeedback(message) {
 }
 
 export function buildObjectNotFoundFeedback(message) {
-  return `找不到表或列：${message}。请对照左侧表结构确认名称拼写。`
+  return `找不到表或列：${message}。请对照题目下方的表结构确认名称拼写。`
 }
 
 export function buildColumnCountFeedback(actualCount, expectedCount) {
@@ -57,11 +57,30 @@ export function buildTimeoutFeedback(timeoutMs) {
 }
 
 export function buildConfigErrorFeedback(message) {
-  return `该关卡配置异常：${message}。本次提交不记入成绩，请联系管理员。`
+  return `这道题暂时无法判分：${message}。本次提交不计入学情记录，请稍后重试。`
 }
 
 export function buildExecutionErrorFeedback(message) {
   return `SQL 执行失败：${message}。请检查语句结构后重试。`
+}
+
+/**
+ * 数据修改类关卡：查询结果一致但真实数据没有按要求变化时的反馈。
+ * @param {string} comparisonFeedback
+ * @returns {string}
+ */
+export function buildVerifyMismatchFeedback(comparisonFeedback) {
+  return `查询结果与参考答案一致，但数据修改未按题目要求生效。${comparisonFeedback}`
+}
+
+/**
+ * 数据修改类关卡：校验查询执行失败时的反馈。
+ * @param {string} category
+ * @param {Object} payload
+ * @returns {string}
+ */
+export function buildVerifyErrorFeedback(category, payload = {}) {
+  return `数据修改校验失败：${buildFeedback(category, payload)}`
 }
 
 /**

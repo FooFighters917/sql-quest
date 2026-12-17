@@ -71,6 +71,7 @@ npm run build
 
 - 本项目**没有独立数据库服务**。每道关卡初始化时，通过 sql.js 在浏览器内存中创建独立的 SQLite 数据库实例，执行该关卡的建表语句与种子数据。
 - 关卡数据（schema、seedData、参考答案、判分规则）统一存放在 `src/data/` 下，以声明式配置组织，新增关卡无需修改引擎代码。
+- 基础数据集（students、enrollments、courses、scores、employees）的表结构与种子数据统一在 `src/data/datasets.js` 声明，关卡内容按需组合引用；均为合成教学样例。
 - 用户学习记录存于 IndexedDB，数据库名与版本号变更需同步更新迁移逻辑，禁止直接清空用户数据。
 
 **禁止的开发操作**
@@ -169,6 +170,7 @@ npm run test:coverage  # 生成覆盖率报告
  * @property {string} schemaSQL          建表语句
  * @property {string} seedSQL            种子数据 INSERT 语句
  * @property {string[]} referenceQueries 参考答案（多条等价写法）
+ * @property {string} [verifyQuery]      数据修改类关卡的校验查询（可选）
  * @property {ResultRules} resultRules   判分规则
  * @property {string[]} hints            提示（逐条递进）
  * @property {string} explanation        知识点解析
@@ -288,6 +290,7 @@ docs(teleagent-log): 记录判分引擎环节的提示词与人工修改
 
 落盘位置：`src/data/levelConfigs.js` 的 `LEVEL_CONTENT`；`title`、`difficulty`、`knowledgePoint`
 继承 `src/data/levels.js` 的 `LEVEL_META`，**禁止在两处重复定义**。读取统一走 `getLevelConfig(id)`。
+基础数据集表结构与种子数据在 `src/data/datasets.js` 中声明，供 `LEVEL_CONTENT` 组合引用。
 
 ```json
 {
@@ -309,7 +312,7 @@ docs(teleagent-log): 记录判分引擎环节的提示词与人工修改
     "source"
   ],
   "properties": {
-    "id": { "type": "string", "pattern": "^(basic|intermediate|comprehensive)_[a-z]+_[0-9]{2}$" },
+    "id": { "type": "string", "pattern": "^(basic|advanced|comprehensive)_[a-z]+_[0-9]{2}$" },
     "title": { "type": "string", "minLength": 1 },
     "task": { "type": "string", "minLength": 1 },
     "difficulty": { "enum": ["basic", "intermediate", "comprehensive"] },
@@ -317,6 +320,7 @@ docs(teleagent-log): 记录判分引擎环节的提示词与人工修改
     "schemaSQL": { "type": "string", "minLength": 1 },
     "seedSQL": { "type": "string", "minLength": 1 },
     "referenceQueries": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+    "verifyQuery": { "type": "string", "minLength": 1 },
     "resultRules": {
       "type": "object",
       "properties": {
@@ -336,6 +340,8 @@ docs(teleagent-log): 记录判分引擎环节的提示词与人工修改
 }
 ```
 
+> 关卡 ID 前缀与 `difficulty` 的对应关系：`basic` → `basic`，`advanced` → `intermediate`，`comprehensive` → `comprehensive`。历史关卡、知识手册链接与学习记录均使用 `advanced_` 前缀，因此 `difficulty: intermediate` 的关卡 ID 以 `advanced_` 开头。
+
 **resultRules 语义**
 
 | 字段 | 默认 | 语义 |
@@ -346,6 +352,12 @@ docs(teleagent-log): 记录判分引擎环节的提示词与人工修改
 | `columnNameSensitive` | `false` | 为 true 时列名参与判定，不一致报 `COLUMN_NAME_MISMATCH` |
 | `partialCredit` | `true` | 行集合有交集时给出「缺 X 条 / 多 Y 条 / 值不对」反馈，差异示例最多 5 条 |
 | `compareMode` | `valueOnly` | `strict` 区分类型（数字 1 与字符串 "1" 不等），`valueOnly` 只比值 |
+
+**数据修改类关卡的校验**
+
+- `verifyQuery` 为可选字段，仅用于 UPDATE / DELETE / CREATE TABLE / 事务 / CREATE VIEW 等会改变数据库状态的关卡。
+- 判分时需向 `judgeSubmission` 传入 `reset` 回调：每条参考 SQL、学生 SQL 执行前都先重置数据库；学生 SQL 执行后不重置，直接运行 `verifyQuery`，并将结果与“参考 SQL 修改后的真实状态”比对。
+- 只有结果集与修改后状态都一致才判通过；只查询不修改、修改范围错误、表名/视图列名错误都会被判错。
 
 **判分错误分类（冻结常量 `ERROR_CATEGORY`）**
 

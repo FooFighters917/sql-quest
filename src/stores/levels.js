@@ -1,7 +1,7 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 
-import { LEVEL_META } from '../data/levels'
+import { LEVEL_META } from '../data/levels.js'
 
 /**
  * @typedef {import('../data/levels').LevelMeta} LevelMeta
