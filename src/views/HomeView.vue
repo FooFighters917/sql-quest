@@ -19,7 +19,7 @@ import {
 import DataBackupPanel from '../components/DataBackupPanel.vue'
 import ProgressRing from '../components/ProgressRing.vue'
 import { DATASET_INFO } from '../data/datasets'
-import { HANDBOOK_ENTRIES } from '../data/handbook'
+import { HANDBOOK_STATS } from '../data/handbook/index.js'
 import { getLevelConfig } from '../data/levelConfigs'
 import { DIFFICULTY_LABELS } from '../data/levels'
 import { useLevelsStore } from '../stores/levels'
@@ -110,15 +110,15 @@ const shortcuts = computed(() => [
   {
     name: 'Manual',
     title: '知识手册',
-    description: '讲解、示例与常见错误',
-    meta: `${HANDBOOK_ENTRIES.length} 个知识点`,
+    description: '教材分点、可执行示例与易错点',
+    meta: `${HANDBOOK_STATS.knowledgePointCount} 个知识点 · ${HANDBOOK_STATS.pointCount} 个分点`,
     icon: BookOpen,
     tone: 'lavender',
   },
   {
     name: 'Quest',
     title: '实训闯关',
-    description: '真实运行 SQL，按结果判分',
+    description: '左侧读题，右侧边写边运行',
     meta: `已通过 ${progress.passedCount} / ${levels.totalCount} 关`,
     icon: Flag,
     tone: 'mint',
