@@ -1,6 +1,16 @@
 <script setup>
-import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import {
+  BookOpen,
+  CircleCheck,
+  CircleX,
+  Flag,
+  Play,
+  Search,
+  TriangleAlert,
+  X,
+} from 'lucide-vue-next'
 
 import EmptyState from '../components/EmptyState.vue'
 import { HANDBOOK_ENTRIES } from '../data/handbook'
@@ -9,6 +19,7 @@ import { useProgressStore } from '../stores/progress'
 
 const levels = useLevelsStore()
 const progress = useProgressStore()
+const route = useRoute()
 const router = useRouter()
 
 const selectedPoint = ref(HANDBOOK_ENTRIES[0].knowledgePoint)
@@ -45,6 +56,10 @@ const displayedEntries = computed(() =>
   isSearching.value ? matchedEntries.value : activeEntry.value ? [activeEntry.value] : [],
 )
 
+const activeLevels = computed(() =>
+  activeEntry.value ? levels.byKnowledgePoint(activeEntry.value.knowledgePoint) : [],
+)
+
 function countLevels(knowledgePoint) {
   return levels.byKnowledgePoint(knowledgePoint).length
 }
@@ -53,13 +68,10 @@ function countPassed(knowledgePoint) {
   return levels.byKnowledgePoint(knowledgePoint).filter((level) => progress.isPassed(level.id)).length
 }
 
-function levelsFor(knowledgePoint) {
-  return levels.byKnowledgePoint(knowledgePoint)
-}
-
 function selectCategory(knowledgePoint) {
   selectedPoint.value = knowledgePoint
   searchQuery.value = ''
+  router.replace({ name: 'Manual', query: { point: knowledgePoint } })
 }
 
 function jumpToLevel(levelId) {
@@ -67,138 +79,170 @@ function jumpToLevel(levelId) {
 }
 
 function practiceKnowledgePoint(knowledgePoint) {
-  const group = levelsFor(knowledgePoint)
+  const group = levels.byKnowledgePoint(knowledgePoint)
   const target = group.find((level) => !progress.isPassed(level.id)) || group[0]
   if (target) jumpToLevel(target.id)
 }
+
+watch(
+  () => route.query.point,
+  (point) => {
+    if (typeof point !== 'string') return
+    if (!HANDBOOK_ENTRIES.some((entry) => entry.knowledgePoint === point)) return
+    selectedPoint.value = point
+    searchQuery.value = ''
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
   <section class="handbook-page">
-    <header class="handbook-header">
-      <div>
-        <h1>知识手册</h1>
-        <p class="handbook-subtitle">7 个课程知识点：讲解、示例、常见错误与资料出处，可直接跳转对应关卡。</p>
-      </div>
-      <label class="handbook-search">
-        <span class="handbook-search-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <circle cx="11" cy="11" r="6.25" />
-            <path d="m15.75 15.75 4.5 4.5" stroke-linecap="round" />
-          </svg>
-        </span>
-        <input
-          v-model="searchQuery"
-          type="search"
-          placeholder="搜索知识点、SQL 关键字或常见错误"
-          aria-label="搜索知识手册"
-        />
-        <button
-          v-if="isSearching"
-          type="button"
-          class="handbook-search-clear"
-          @click="searchQuery = ''"
-        >
-          清除
-        </button>
-      </label>
-    </header>
+    <div class="bento-grid">
+      <!-- 分类目录 -->
+      <nav class="bento-card handbook-nav span-3" aria-label="知识点分类">
+        <div class="card-head">
+          <h2 class="card-title">知识点</h2>
+          <span class="tag">{{ HANDBOOK_ENTRIES.length }} 个</span>
+        </div>
 
-    <div class="handbook-layout">
-      <nav class="handbook-nav" aria-label="知识点分类">
-        <p class="handbook-nav-title">分类浏览</p>
-        <button
-          v-for="entry in HANDBOOK_ENTRIES"
-          :key="entry.knowledgePoint"
-          type="button"
-          :class="[
-            'handbook-nav-item',
-            { 'is-active': !isSearching && entry.knowledgePoint === selectedPoint },
-          ]"
-          @click="selectCategory(entry.knowledgePoint)"
-        >
-          <span class="handbook-nav-label">{{ entry.knowledgePoint }}</span>
-          <span class="handbook-nav-meta">
-            {{ countPassed(entry.knowledgePoint) }}/{{ countLevels(entry.knowledgePoint) }} 关
-          </span>
-        </button>
+        <div class="handbook-nav-list">
+          <button
+            v-for="entry in HANDBOOK_ENTRIES"
+            :key="entry.knowledgePoint"
+            type="button"
+            :class="[
+              'handbook-nav-item',
+              { 'is-active': !isSearching && entry.knowledgePoint === selectedPoint },
+            ]"
+            @click="selectCategory(entry.knowledgePoint)"
+          >
+            <span class="handbook-nav-label">{{ entry.knowledgePoint }}</span>
+            <span class="handbook-nav-meta is-num">
+              {{ countPassed(entry.knowledgePoint) }}/{{ countLevels(entry.knowledgePoint) }}
+            </span>
+          </button>
+        </div>
+
+        <p class="handbook-nav-hint">右侧数字是「已通过 / 该知识点关卡数」。</p>
       </nav>
 
-      <div class="handbook-content">
-        <p v-if="isSearching" class="handbook-search-summary">
-          关键词「{{ searchQuery.trim() }}」命中 {{ matchedEntries.length }} 个知识点
-        </p>
+      <!-- 讲解内容 -->
+      <div class="handbook-content span-9">
+        <div class="bento-card handbook-toolbar">
+          <label class="field-shell handbook-search">
+            <Search />
+            <input
+              v-model="searchQuery"
+              type="search"
+              placeholder="搜索知识点、SQL 关键字或常见错误"
+              aria-label="搜索知识手册"
+            />
+            <button
+              v-if="isSearching"
+              type="button"
+              class="icon-btn handbook-search-clear"
+              aria-label="清空搜索"
+              @click="searchQuery = ''"
+            >
+              <X />
+            </button>
+          </label>
+          <p v-if="isSearching" class="handbook-search-summary">
+            「{{ searchQuery.trim() }}」命中 {{ matchedEntries.length }} 个知识点
+          </p>
+        </div>
 
         <EmptyState
           v-if="!displayedEntries.length"
           title="没有找到匹配的知识点"
           description="换一个关键词试试，例如 SELECT、WHERE、JOIN、分组、子查询、事务。"
-          icon="M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm4.75 11.25 4 4"
+          :icon="Search"
         >
-          <button type="button" class="handbook-button" @click="searchQuery = ''">清除搜索</button>
+          <button type="button" class="btn" @click="searchQuery = ''">清除搜索</button>
         </EmptyState>
 
         <article
           v-for="entry in displayedEntries"
           :key="entry.knowledgePoint"
-          class="handbook-entry"
+          class="bento-card handbook-entry"
         >
           <header class="handbook-entry-head">
-            <div>
+            <div class="handbook-entry-title">
               <p class="handbook-entry-point">{{ entry.knowledgePoint }}</p>
-              <h2 class="handbook-entry-title">{{ entry.title }}</h2>
+              <h2 class="handbook-entry-heading">{{ entry.title }}</h2>
             </div>
             <button
               type="button"
-              class="handbook-button is-primary"
+              class="btn is-primary"
               :disabled="!countLevels(entry.knowledgePoint)"
               @click="practiceKnowledgePoint(entry.knowledgePoint)"
             >
-              去练习该知识点
+              <Play />
+              去练习这个知识点
             </button>
           </header>
 
           <p class="handbook-summary">{{ entry.summary }}</p>
 
-          <section class="handbook-section">
-            <h3 class="handbook-section-title">示例</h3>
-            <div class="handbook-examples">
-              <div
-                v-for="(example, index) in entry.examples"
-                :key="index"
-                class="handbook-example"
-              >
-                <p class="handbook-example-title">{{ example.title }}</p>
-                <pre class="handbook-code">{{ example.sql }}</pre>
-                <p class="handbook-example-note">{{ example.note }}</p>
+          <div class="handbook-columns">
+            <section class="handbook-section">
+              <h3 class="handbook-section-title">
+                <BookOpen />
+                示例
+              </h3>
+              <div class="handbook-examples">
+                <div
+                  v-for="(example, index) in entry.examples"
+                  :key="index"
+                  class="handbook-example"
+                >
+                  <p class="handbook-example-title">{{ example.title }}</p>
+                  <pre class="code-block">{{ example.sql }}</pre>
+                  <p class="handbook-example-note">{{ example.note }}</p>
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
 
-          <section class="handbook-section">
-            <h3 class="handbook-section-title">常见错误</h3>
-            <ul class="handbook-mistakes">
-              <li
-                v-for="(item, index) in entry.commonMistakes"
-                :key="index"
-                class="handbook-mistake"
-              >
-                <p class="handbook-mistake-text">{{ item.mistake }}</p>
-                <p class="handbook-mistake-fix">正确做法：{{ item.fix }}</p>
-              </li>
-            </ul>
-          </section>
+            <section class="handbook-section">
+              <h3 class="handbook-section-title">
+                <TriangleAlert />
+                常见错误
+              </h3>
+              <ul class="handbook-mistakes">
+                <li
+                  v-for="(item, index) in entry.commonMistakes"
+                  :key="index"
+                  class="handbook-mistake"
+                >
+                  <p class="handbook-mistake-text">
+                    <CircleX />
+                    <span>{{ item.mistake }}</span>
+                  </p>
+                  <p class="handbook-mistake-fix">
+                    <CircleCheck />
+                    <span>{{ item.fix }}</span>
+                  </p>
+                </li>
+              </ul>
+            </section>
+          </div>
 
-          <section class="handbook-section">
-            <h3 class="handbook-section-title">对应关卡</h3>
+          <section v-if="!isSearching" class="handbook-section">
+            <h3 class="handbook-section-title">
+              <Flag />
+              对应关卡
+            </h3>
             <div class="handbook-levels">
               <button
-                v-for="level in levelsFor(entry.knowledgePoint)"
+                v-for="level in activeLevels"
                 :key="level.id"
                 type="button"
                 class="handbook-level"
+                :class="{ 'is-passed': progress.isPassed(level.id) }"
                 @click="jumpToLevel(level.id)"
               >
+                <CircleCheck v-if="progress.isPassed(level.id)" />
                 <span class="handbook-level-title">{{ level.title }}</span>
                 <span class="handbook-level-meta">
                   {{ progress.isPassed(level.id) ? '已通过' : '未通过' }}
@@ -216,352 +260,306 @@ function practiceKnowledgePoint(knowledgePoint) {
 
 <style scoped>
 .handbook-page {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.handbook-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.handbook-subtitle {
-  margin-top: 0.25rem;
-  font-size: 0.875rem;
-  opacity: 0.7;
-}
-
-.handbook-search {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-width: 18rem;
-  padding: 0.35rem 0.6rem;
-  border: 1px solid var(--color-border-hover);
-  border-radius: 10px;
-  background: var(--color-background-soft);
-}
-
-.handbook-search:focus-within {
-  outline: 2px solid hsla(160, 100%, 37%, 0.35);
-  outline-offset: 1px;
-}
-
-.handbook-search-icon {
-  display: inline-flex;
-  width: 16px;
-  height: 16px;
-  flex: none;
-  color: var(--color-text);
-  opacity: 0.6;
-}
-
-.handbook-search-icon svg {
-  width: 100%;
-  height: 100%;
-}
-
-.handbook-search input {
-  flex: 1;
   min-width: 0;
-  border: none;
-  background: transparent;
-  color: var(--color-text);
-  font-size: 0.875rem;
-  outline: none;
-}
-
-.handbook-search-clear {
-  flex: none;
-  padding: 0;
-  border: none;
-  background: none;
-  color: hsla(160, 100%, 30%, 1);
-  font-size: 0.75rem;
-  cursor: pointer;
-}
-
-.handbook-layout {
-  display: grid;
-  grid-template-columns: 14rem minmax(0, 1fr);
-  gap: 1.25rem;
-  align-items: start;
 }
 
 .handbook-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  padding: 0.6rem;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-background-soft);
   position: sticky;
-  top: 4.5rem;
+  top: 24px;
+  gap: 12px;
 }
 
-.handbook-nav-title {
-  padding: 0.25rem 0.5rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--color-heading);
-  opacity: 0.7;
+.handbook-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .handbook-nav-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.45rem 0.55rem;
+  gap: 8px;
+  padding: 8px 12px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-btn);
   background: transparent;
-  color: var(--color-text);
-  font-size: 0.8125rem;
+  color: var(--text-2);
+  font-size: 13.5px;
   text-align: left;
-  cursor: pointer;
-  transition: background-color 0.2s;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
 }
 
 .handbook-nav-item:hover {
-  background: var(--color-background-mute);
+  background: var(--bg-hover);
+  color: var(--text-1);
 }
 
 .handbook-nav-item.is-active {
-  background: hsla(160, 100%, 37%, 0.14);
-  color: hsla(160, 100%, 26%, 1);
+  background: var(--primary-solid);
+  color: var(--on-primary);
   font-weight: 600;
 }
 
 .handbook-nav-meta {
-  font-size: 0.6875rem;
-  opacity: 0.65;
-  font-weight: 400;
+  font-size: 11.5px;
+  opacity: 0.75;
+}
+
+.handbook-nav-hint {
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-3);
 }
 
 .handbook-content {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: var(--bento-gap);
   min-width: 0;
 }
 
+.handbook-toolbar {
+  gap: 8px;
+  padding: 16px;
+}
+
+.handbook-search {
+  width: 100%;
+}
+
+.handbook-search-clear {
+  width: 22px;
+  height: 22px;
+}
+
+.handbook-search-clear :deep(svg) {
+  width: 13px;
+  height: 13px;
+}
+
 .handbook-search-summary {
-  font-size: 0.8125rem;
-  opacity: 0.7;
+  font-size: 12px;
+  color: var(--text-2);
 }
 
 .handbook-entry {
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-  padding: 1.25rem;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-background-soft);
+  gap: 20px;
 }
 
 .handbook-entry-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
 .handbook-entry-point {
-  font-size: 0.75rem;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  color: hsla(160, 100%, 28%, 1);
+  color: var(--text-2);
 }
 
-.handbook-entry-title {
-  margin-top: 0.2rem;
-  font-size: 1.125rem;
-  font-weight: 600;
-  color: var(--color-heading);
+.handbook-entry-heading {
+  margin-top: 4px;
+  font-size: 20px;
+  font-weight: 650;
+  color: var(--text-1);
 }
 
 .handbook-summary {
-  font-size: 0.9rem;
-  line-height: 1.7;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--text-1);
+}
+
+.handbook-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 24px;
 }
 
 .handbook-section {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 12px;
+  min-width: 0;
 }
 
 .handbook-section-title {
-  font-size: 0.875rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--color-heading);
-  padding-bottom: 0.3rem;
-  border-bottom: 1px solid var(--color-border);
+  color: var(--text-2);
+}
+
+.handbook-section-title :deep(svg) {
+  width: 15px;
+  height: 15px;
+  color: var(--text-3);
 }
 
 .handbook-examples {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .handbook-example {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  padding: 0.75rem;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  background: var(--color-background);
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--radius-inner);
+  background: var(--bg-subtle);
 }
 
 .handbook-example-title {
-  font-size: 0.8125rem;
+  font-size: 13px;
   font-weight: 600;
-  color: var(--color-heading);
-}
-
-.handbook-code {
-  padding: 0.55rem 0.65rem;
-  border-radius: 8px;
-  background: var(--color-background-mute);
-  font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
-  font-size: 0.75rem;
-  line-height: 1.55;
-  white-space: pre-wrap;
-  word-break: break-word;
+  color: var(--text-1);
 }
 
 .handbook-example-note {
-  font-size: 0.75rem;
-  opacity: 0.7;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-2);
 }
 
 .handbook-mistakes {
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
-  list-style: none;
+  gap: 8px;
 }
 
 .handbook-mistake {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
-  padding: 0.6rem 0.7rem;
-  border-left: 3px solid rgba(220, 38, 38, 0.45);
-  border-radius: 6px;
-  background: rgba(220, 38, 38, 0.05);
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--radius-inner);
+  background: var(--bg-subtle);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.handbook-mistake-text,
+.handbook-mistake-fix {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
 }
 
 .handbook-mistake-text {
-  font-size: 0.8125rem;
+  color: var(--text-1);
+}
+
+.handbook-mistake-text :deep(svg) {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin-top: 3px;
+  color: var(--danger);
 }
 
 .handbook-mistake-fix {
-  font-size: 0.8125rem;
-  color: hsla(160, 100%, 24%, 1);
+  color: var(--text-2);
+}
+
+.handbook-mistake-fix :deep(svg) {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin-top: 3px;
+  color: var(--success);
 }
 
 .handbook-levels {
   display: flex;
-  gap: 0.5rem;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .handbook-level {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.35rem 0.65rem;
-  border: 1px solid var(--color-border-hover);
-  border-radius: 8px;
-  background: var(--color-background);
-  color: var(--color-text);
-  font-size: 0.8125rem;
-  cursor: pointer;
-  transition: background-color 0.2s;
+  gap: 8px;
+  padding: 8px 12px;
+  border: none;
+  border-radius: var(--radius-btn);
+  background: var(--bg-subtle);
+  color: var(--text-1);
+  font-size: 13px;
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
 }
 
 .handbook-level:hover {
-  background: var(--color-background-mute);
+  background: var(--bg-hover);
+}
+
+.handbook-level:active {
+  transform: scale(0.98);
+}
+
+.handbook-level.is-passed {
+  background: var(--success-bg);
+}
+
+.handbook-level :deep(svg) {
+  width: 14px;
+  height: 14px;
+  color: var(--success);
 }
 
 .handbook-level-meta {
-  font-size: 0.6875rem;
-  opacity: 0.6;
+  font-size: 11.5px;
+  color: var(--text-2);
 }
 
-.handbook-button {
-  padding: 0.4rem 0.85rem;
-  border: 1px solid var(--color-border-hover);
-  border-radius: 8px;
-  background: var(--color-background-soft);
-  color: var(--color-text);
-  font-size: 0.8125rem;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.handbook-button:hover:not(:disabled) {
-  background: var(--color-background-mute);
-}
-
-.handbook-button.is-primary {
-  border-color: hsla(160, 100%, 30%, 1);
-  background: hsla(160, 100%, 30%, 1);
-  color: #fff;
-}
-
-.handbook-button.is-primary:hover:not(:disabled) {
-  background: hsla(160, 100%, 26%, 1);
-}
-
-.handbook-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
+.handbook-level.is-passed .handbook-level-meta {
+  color: var(--success);
 }
 
 .handbook-source {
-  padding-top: 0.5rem;
-  border-top: 1px dashed var(--color-border);
-  font-size: 0.75rem;
-  opacity: 0.65;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-2);
   word-break: break-word;
 }
 
-@media (max-width: 900px) {
-  .handbook-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
+@media (max-width: 1180px) {
   .handbook-nav {
     position: static;
-    flex-direction: row;
-    flex-wrap: wrap;
   }
 
-  .handbook-nav-title {
-    width: 100%;
+  .handbook-nav-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
   }
 
   .handbook-nav-item {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.1rem;
+    flex: 0 0 auto;
+    gap: 8px;
+    background: var(--bg-subtle);
   }
 
-  .handbook-search {
-    min-width: 0;
-    width: 100%;
+  .handbook-nav-hint {
+    display: none;
+  }
+
+  .handbook-columns {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

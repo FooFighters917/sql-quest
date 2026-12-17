@@ -32,6 +32,8 @@ const browserPath =
     'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
     'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   ].find((candidate) => candidate && existsSync(candidate)) || ''
 if (!browserPath) {
   console.error('未找到可用的 Chromium 内核浏览器，可通过 BROWSER_PATH 指定')
@@ -212,7 +214,7 @@ async function scrollToSelector(selector) {
   await cdp.evaluate(`(() => {
     const element = document.querySelector(${JSON.stringify(selector)})
     if (!element) return false
-    const top = element.getBoundingClientRect().top + window.scrollY - 72
+    const top = element.getBoundingClientRect().top + window.scrollY - 24
     window.scrollTo({ top, behavior: 'instant' })
     return true
   })()`)
@@ -281,7 +283,7 @@ try {
   await capture('05-quest-typed')
   await clickButton('执行查询')
   await cdp.waitFor(
-    "document.querySelector('.quest-result')?.innerText.includes('共 10 行 · 6 列')",
+    "document.querySelector('.quest-result-bar')?.innerText.includes('10 行')",
     '查询结果',
   )
   await capture('06-quest-result')
@@ -330,14 +332,14 @@ try {
   await cdp.waitFor("document.querySelectorAll('.bar-chart-canvas canvas').length >= 2", '柱状图')
   await cdp.evaluate('window.scrollTo(0, 0)')
   await capture('13-analysis-top')
-  await scrollToSelector('.analysis-charts')
+  await scrollToSelector('.analysis-difficulty-chart')
   await capture('14-analysis-charts')
   await cdp.evaluate(`(() => {
-    const card = [...document.querySelectorAll('.analysis-card')].find((item) =>
-      item.querySelector('h2')?.textContent.includes('知识点明细')
+    const card = [...document.querySelectorAll('.bento-card')].find((item) =>
+      item.querySelector('.card-title')?.textContent.includes('知识点明细')
     )
     if (!card) return false
-    const top = card.getBoundingClientRect().top + window.scrollY - 72
+    const top = card.getBoundingClientRect().top + window.scrollY - 24
     window.scrollTo({ top, behavior: 'instant' })
     return true
   })()`)
@@ -350,7 +352,7 @@ try {
   await scrollToSelector('.backup-panel')
   await capture('17-backup-panel')
 
-  await clickButton('导出 JSON 备份')
+  await clickButton('导出备份')
   await cdp.waitFor(
     "document.querySelector('.backup-status.is-success')?.textContent.includes('已导出') === true",
     '导出成功',

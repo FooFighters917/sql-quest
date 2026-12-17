@@ -1,11 +1,7 @@
 # SQL Quest · 智数闯关
 
-数据库交互式学习助手（“天翼杯”TeleAgent 学习创新大赛 · 学习创新赛道）。
+数据库交互式学习助手。
 纯前端离线单页应用，构建产物是一个 `index.html`，断网双击即可使用，无需服务器、无需联网、无需注册。
-
-![实训闯关](docs/demo-assets/06-quest-result.png)
-
-![学习分析](docs/demo-assets/13-analysis-top.png)
 
 ## 功能
 
@@ -49,40 +45,37 @@ npm run acceptance:offline  # 无头浏览器 file:// 离线验收（需本机 C
 npm run capture:demo        # 重新抓取 docs/demo-assets 下的演示截图
 ```
 
-当前结果：关卡判分 175/175 断言、130/130 检查；统计 59/59；备份 52/52；离线浏览器验收在 Edge 159 与 Chromium 151 上各 36/36 通过，全程无网络请求、无 console 错误。`acceptance:offline` 会直接打开已构建的 `dist/index.html`，在断网模拟下验证 SQL 执行、判分、错题本、图表、备份导入导出与刷新持久化；请先执行 `npm run build`，可用 `BROWSER_PATH` 指定浏览器。
+当前结果：关卡判分 175/175 断言、130/130 检查；统计 59/59；备份 52/52；离线浏览器验收在 Edge 159 上 36/36 通过，全程无网络请求、无 console 错误。`acceptance:offline` 会直接打开已构建的 `dist/index.html`，在断网模拟下验证 SQL 执行、判分、错题本、图表、备份导入导出与刷新持久化；请先执行 `npm run build`，可用 `BROWSER_PATH` 指定浏览器。
 
-> 说明：项目规划中的 Vitest 覆盖率与 ESLint 脚本尚未接入；当前回归由 Node 原生脚本实现，详见 `docs/AGENT.md` 中的说明。
+> 说明：项目规划中的 Vitest 覆盖率与 ESLint 脚本尚未接入；当前回归由 Node 原生脚本实现，详见根目录 `AGENT.md` 中的说明。
 
 ## 项目结构
 
 ```text
 src/
-  components/   AppNav, AppToast, EmptyState, ResultTable, SqlEditor, BarChart, DataBackupPanel
-  composables/  useToast
+  components/   AppNav, AppTopBar, AppToast, EmptyState, ResultTable, SqlEditor, BarChart, DataBackupPanel, ProgressRing
+  composables/  useToast, useUiState, useEscapeKey
   data/         levels.js, levelConfigs.js, datasets.js, handbook.js
   engine/       sqlEngine.js, sqlWorker.js, sqliteRunner.js, judge/*, workerProtocol.js
   storage/      db.js, index.js, piniaPersistence.js, backup.js
   stores/       levels.js, progress.js, mistakes.js, stats.js, backup.js
+  utils/        format.js
   views/        HomeView, ManualView, QuestView, WrongBookView, AnalysisView
 scripts/        build-wasm-base64, level-regression, stats-regression, backup-regression,
-                offline-acceptance, capture-demo, build-docs, build-demo-video
-docs/           设计文档、操作说明、验收记录、逐题核验、TeleAgent 记录、演示材料
+                offline-acceptance, capture-demo
+docs/           TeleAgent 使用记录、逐题核验记录、判分回归记录
 ```
 
-## 文档与交付物
+## 文档
 
-- [痛点与设计文档](docs/痛点与设计文档.md)（附 [DOCX](docs/痛点与设计文档.docx) / [PDF](docs/痛点与设计文档.pdf)）
-- [操作说明](docs/操作说明.md)（附 [DOCX](docs/操作说明.docx) / [PDF](docs/操作说明.pdf)）
-- [演示视频脚本](docs/演示视频脚本.md) 与 [演示视频](docs/demo/sql-quest-demo.webm)（4 分 35 秒，字幕版）
-- [离线验收记录](docs/acceptance.md)
 - [24 关逐题核验记录](docs/level-review.md) 与 [判分回归记录](docs/level-regression.md)
 - [TeleAgent 使用记录](docs/teleagent-log.md)
-- [项目约束与协作说明](docs/AGENT.md)
+- [项目约束与协作说明](AGENT.md)
 
 ## 技术栈
 
 Vue 3（Composition API）· Vite · Vue Router（Hash 模式）· Pinia · sql.js（WebAssembly，运行于 Web Worker）·
-IndexedDB · Chart.js（按需引入）· CodeMirror 6 · vite-plugin-singlefile。
+IndexedDB · Chart.js（按需引入）· CodeMirror 6 · Lucide（lucide-vue-next）· vite-plugin-singlefile。
 
 ## 设计与约束
 

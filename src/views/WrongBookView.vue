@@ -1,10 +1,12 @@
 <script setup>
-import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { CircleCheck, FilterX, Play, RotateCcw, TriangleAlert } from 'lucide-vue-next'
 
 import EmptyState from '../components/EmptyState.vue'
 import { useLevelsStore } from '../stores/levels'
 import { useMistakesStore } from '../stores/mistakes'
+import { formatDateTime } from '../utils/format'
 
 const MASTERY_FILTER = Object.freeze({
   ALL: 'all',
@@ -19,6 +21,7 @@ const MASTERY_OPTIONS = Object.freeze([
 ])
 
 const router = useRouter()
+const route = useRoute()
 const mistakes = useMistakesStore()
 const levels = useLevelsStore()
 
@@ -50,11 +53,6 @@ function levelTitle(item) {
   return levels.byId(item.levelId)?.title || item.levelId
 }
 
-function formatTimestamp(timestamp) {
-  if (!timestamp) return '—'
-  return new Date(timestamp).toLocaleString('zh-CN', { hour12: false })
-}
-
 function practice(item) {
   router.push({ name: 'Quest', query: { level: item.levelId, retry: item.id } })
 }
@@ -66,51 +64,75 @@ function openLevel(item) {
 function resetFilters() {
   knowledgeFilter.value = 'all'
   masteryFilter.value = MASTERY_FILTER.ALL
+  router.replace({ name: 'WrongBook' })
 }
+
+watch(
+  () => route.query.point,
+  (point) => {
+    if (typeof point !== 'string') return
+    if (knowledgeOptions.value.includes(point)) knowledgeFilter.value = point
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
   <section class="wrongbook-page">
-    <header class="wrongbook-header">
-      <div>
-        <h1>错题本</h1>
-        <p class="wrongbook-subtitle">答错的题目自动收录，复练通过后更新掌握状态。</p>
-      </div>
-      <p v-if="hasMistakes" class="wrongbook-summary">
-        共 {{ mistakes.items.length }} 条 · 未掌握 {{ unmasteredCount }} 条 · 掌握率
-        {{ masteryRateText }}
-      </p>
-    </header>
-
     <EmptyState
       v-if="!hasMistakes"
       title="还没有错题"
       description="在闯关页提交错误答案后，题目会自动收录到这里；复练通过即可标记为已掌握。"
-      icon="M12 3.75 2.75 20.25h18.5L12 3.75Zm0 6v5.25m0 2.25v.75"
+      :icon="TriangleAlert"
     >
-      <RouterLink class="wrongbook-button is-primary" :to="{ name: 'Quest' }">去闯关</RouterLink>
+      <RouterLink class="btn is-primary" :to="{ name: 'Quest' }">
+        <Play />
+        去闯关
+      </RouterLink>
     </EmptyState>
 
-    <template v-else>
-      <div class="wrongbook-filters">
-        <label class="wrongbook-filter">
-          <span>知识点</span>
-          <select v-model="knowledgeFilter">
+    <div v-else class="bento-grid">
+      <!-- 概览 -->
+      <article class="bento-card is-butter wrongbook-summary span-4">
+        <div class="card-head">
+          <h2 class="card-title">错题概览</h2>
+          <TriangleAlert class="wrongbook-summary-icon" />
+        </div>
+        <div class="wrongbook-summary-stats">
+          <div>
+            <p class="stat-label">未掌握</p>
+            <p class="stat-value">{{ unmasteredCount }}</p>
+            <p class="stat-detail">共 {{ mistakes.items.length }} 条错题</p>
+          </div>
+          <div>
+            <p class="stat-label">掌握率</p>
+            <p class="stat-value">{{ masteryRateText }}</p>
+            <p class="stat-detail">复练通过后自动更新</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- 筛选 -->
+      <article class="bento-card wrongbook-filters span-8">
+        <div class="wrongbook-filter">
+          <label class="field-label" for="wrongbook-knowledge">知识点</label>
+          <select id="wrongbook-knowledge" v-model="knowledgeFilter" class="field">
             <option value="all">全部知识点</option>
             <option v-for="point in knowledgeOptions" :key="point" :value="point">
               {{ point }}（{{ mistakes.byKnowledgePoint[point].total }}）
             </option>
           </select>
-        </label>
+        </div>
 
         <div class="wrongbook-filter">
-          <span>掌握状态</span>
-          <div class="wrongbook-segment">
+          <span class="field-label">掌握状态</span>
+          <div class="segmented" role="group" aria-label="掌握状态">
             <button
               v-for="option in MASTERY_OPTIONS"
               :key="option.value"
               type="button"
-              :class="['wrongbook-segment-button', { 'is-active': masteryFilter === option.value }]"
+              class="seg-btn"
+              :class="{ 'is-active': masteryFilter === option.value }"
               @click="masteryFilter = option.value"
             >
               {{ option.label }}
@@ -119,304 +141,232 @@ function resetFilters() {
         </div>
 
         <p class="wrongbook-filter-count">筛选结果 {{ filteredItems.length }} 条</p>
-      </div>
+      </article>
 
-      <EmptyState
-        v-if="!filteredItems.length"
-        title="没有符合条件的错题"
-        description="当前知识点与掌握状态下没有错题，可切换筛选条件查看其他记录。"
-        icon="M4.5 6.75h15M6.75 12h10.5M9.75 17.25h4.5"
-      >
-        <button type="button" class="wrongbook-button" @click="resetFilters">清除筛选</button>
-      </EmptyState>
+      <div class="span-12">
+        <EmptyState
+          v-if="!filteredItems.length"
+          title="没有符合条件的错题"
+          description="当前知识点与掌握状态下没有错题，可以切换筛选条件查看其他记录。"
+          :icon="FilterX"
+        >
+          <button type="button" class="btn" @click="resetFilters">清除筛选</button>
+        </EmptyState>
 
-      <ul v-else class="wrongbook-list">
-        <li v-for="item in filteredItems" :key="item.id" class="wrongbook-card">
-          <div class="wrongbook-card-head">
-            <div>
-              <h2 class="wrongbook-card-title">{{ levelTitle(item) }}</h2>
-              <div class="wrongbook-card-tags">
-                <span class="wrongbook-chip">{{ item.knowledgePoint }}</span>
-                <span
-                  class="wrongbook-chip"
-                  :class="item.mastered ? 'is-mastered' : 'is-unmastered'"
-                >
-                  {{ item.mastered ? '已掌握' : '未掌握' }}
-                </span>
-                <span class="wrongbook-chip is-muted">答错 {{ item.wrongCount }} 次</span>
+        <ul v-else class="wrongbook-list">
+          <li v-for="item in filteredItems" :key="item.id" class="bento-card wrongbook-card">
+            <div class="wrongbook-card-head">
+              <div>
+                <h2 class="wrongbook-card-title">{{ levelTitle(item) }}</h2>
+                <div class="wrongbook-card-tags">
+                  <span class="tag is-lavender">{{ item.knowledgePoint }}</span>
+                  <span class="tag" :class="item.mastered ? 'is-success' : 'is-danger'">
+                    <CircleCheck v-if="item.mastered" />
+                    {{ item.mastered ? '已掌握' : '未掌握' }}
+                  </span>
+                  <span class="tag">答错 {{ item.wrongCount }} 次</span>
+                </div>
+              </div>
+              <div class="wrongbook-card-actions">
+                <button type="button" class="btn is-primary" @click="practice(item)">
+                  <RotateCcw />
+                  复练本题
+                </button>
+                <button type="button" class="btn" @click="openLevel(item)">返回关卡</button>
               </div>
             </div>
-            <div class="wrongbook-card-actions">
-              <button type="button" class="wrongbook-button is-primary" @click="practice(item)">
-                复练本题
-              </button>
-              <button type="button" class="wrongbook-button" @click="openLevel(item)">
-                返回关卡
-              </button>
+
+            <div class="wrongbook-card-body">
+              <div class="wrongbook-block">
+                <p class="wrongbook-block-label">原题</p>
+                <p class="wrongbook-question">{{ item.questionText || '（原题描述缺失）' }}</p>
+              </div>
+
+              <div class="wrongbook-block">
+                <p class="wrongbook-block-label">最近一次错误 SQL</p>
+                <pre class="code-block">{{ item.lastWrongSql || '（无记录）' }}</pre>
+              </div>
+
+              <div v-if="item.lastErrorMessage" class="wrongbook-block">
+                <p class="wrongbook-block-label">最近一次错误反馈</p>
+                <p class="wrongbook-feedback">{{ item.lastErrorMessage }}</p>
+              </div>
             </div>
-          </div>
 
-          <div class="wrongbook-block">
-            <p class="wrongbook-block-label">原题</p>
-            <p class="wrongbook-question">{{ item.questionText || '（原题描述缺失）' }}</p>
-          </div>
-
-          <div class="wrongbook-block">
-            <p class="wrongbook-block-label">最近一次错误 SQL</p>
-            <pre class="wrongbook-code">{{ item.lastWrongSql || '（无记录）' }}</pre>
-          </div>
-
-          <div v-if="item.lastErrorMessage" class="wrongbook-block">
-            <p class="wrongbook-block-label">最近一次错误反馈</p>
-            <p class="wrongbook-feedback">{{ item.lastErrorMessage }}</p>
-          </div>
-
-          <div class="wrongbook-meta">
-            <span>首次收录 {{ formatTimestamp(item.createdAt) }}</span>
-            <span>最近答错 {{ formatTimestamp(item.lastWrongAt) }}</span>
-            <span>复练 {{ item.retryCount }} 次</span>
-            <span v-if="item.lastRetryAt">最近复练 {{ formatTimestamp(item.lastRetryAt) }}</span>
-            <span v-if="item.retryPassedAt">复练通过 {{ formatTimestamp(item.retryPassedAt) }}</span>
-          </div>
-        </li>
-      </ul>
-    </template>
+            <div class="wrongbook-meta">
+              <span>首次收录 {{ formatDateTime(item.createdAt) }}</span>
+              <span>最近答错 {{ formatDateTime(item.lastWrongAt) }}</span>
+              <span>复练 {{ item.retryCount }} 次</span>
+              <span v-if="item.lastRetryAt">最近复练 {{ formatDateTime(item.lastRetryAt) }}</span>
+              <span v-if="item.retryPassedAt">复练通过 {{ formatDateTime(item.retryPassedAt) }}</span>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </div>
   </section>
 </template>
 
 <style scoped>
 .wrongbook-page {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
+  min-width: 0;
 }
 
-.wrongbook-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
+.wrongbook-summary-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--text-1);
 }
 
-.wrongbook-subtitle {
-  margin-top: 0.25rem;
-  font-size: 0.875rem;
-  opacity: 0.7;
-}
-
-.wrongbook-summary {
-  font-size: 0.8125rem;
-  opacity: 0.75;
+.wrongbook-summary-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: auto;
 }
 
 .wrongbook-filters {
-  display: flex;
+  flex-direction: row;
   align-items: flex-end;
-  gap: 1rem;
+  gap: 16px;
   flex-wrap: wrap;
-  padding: 0.9rem 1rem;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-background-soft);
 }
 
 .wrongbook-filter {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
-  font-size: 0.75rem;
-  opacity: 0.9;
+  min-width: 200px;
 }
 
-.wrongbook-filter select {
-  min-width: 12rem;
-  padding: 0.35rem 0.55rem;
-  border: 1px solid var(--color-border-hover);
-  border-radius: 8px;
-  background: var(--color-background-soft);
-  color: var(--color-text);
-  font-size: 0.8125rem;
-}
-
-.wrongbook-segment {
-  display: inline-flex;
-  padding: 0.15rem;
-  border: 1px solid var(--color-border-hover);
-  border-radius: 8px;
-  background: var(--color-background-mute);
-}
-
-.wrongbook-segment-button {
-  padding: 0.25rem 0.7rem;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--color-text);
-  font-size: 0.8125rem;
-  cursor: pointer;
-}
-
-.wrongbook-segment-button.is-active {
-  background: var(--color-background);
-  color: hsla(160, 100%, 28%, 1);
-  font-weight: 600;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+.wrongbook-filter .field {
+  min-width: 200px;
 }
 
 .wrongbook-filter-count {
   margin-left: auto;
-  font-size: 0.8125rem;
-  opacity: 0.7;
+  padding-bottom: 8px;
+  font-size: 12.5px;
+  color: var(--text-2);
 }
 
 .wrongbook-list {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  list-style: none;
+  gap: var(--bento-gap);
 }
 
 .wrongbook-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.7rem;
-  padding: 1.1rem;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-background-soft);
+  gap: 16px;
 }
 
 .wrongbook-card-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 16px;
   flex-wrap: wrap;
 }
 
 .wrongbook-card-title {
-  font-size: 1rem;
+  font-size: 17px;
   font-weight: 600;
-  color: var(--color-heading);
+  color: var(--text-1);
 }
 
 .wrongbook-card-tags {
   display: flex;
-  gap: 0.4rem;
+  gap: 8px;
   flex-wrap: wrap;
-  margin-top: 0.35rem;
-}
-
-.wrongbook-chip {
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  background: hsla(160, 100%, 37%, 0.14);
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: hsla(160, 100%, 26%, 1);
-}
-
-.wrongbook-chip.is-muted {
-  background: var(--color-background-mute);
-  color: var(--color-text);
-  font-weight: 500;
-  opacity: 0.8;
-}
-
-.wrongbook-chip.is-unmastered {
-  background: rgba(220, 38, 38, 0.12);
-  color: rgb(153, 27, 27);
-}
-
-.wrongbook-chip.is-mastered {
-  background: rgba(22, 163, 74, 0.14);
-  color: rgb(21, 128, 61);
+  margin-top: 8px;
 }
 
 .wrongbook-card-actions {
   display: flex;
-  gap: 0.5rem;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
-.wrongbook-button {
-  padding: 0.4rem 0.85rem;
-  border: 1px solid var(--color-border-hover);
-  border-radius: 8px;
-  background: var(--color-background-soft);
-  color: var(--color-text);
-  font-size: 0.8125rem;
-  cursor: pointer;
-  text-decoration: none;
-  transition: background-color 0.2s;
-}
-
-.wrongbook-button:hover {
-  background: var(--color-background-mute);
-}
-
-.wrongbook-button.is-primary {
-  border-color: hsla(160, 100%, 30%, 1);
-  background: hsla(160, 100%, 30%, 1);
-  color: #fff;
-}
-
-.wrongbook-button.is-primary:hover {
-  background: hsla(160, 100%, 26%, 1);
+.wrongbook-card-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px 24px;
 }
 
 .wrongbook-block {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wrongbook-block:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .wrongbook-block-label {
-  font-size: 0.75rem;
+  font-size: 12px;
   font-weight: 600;
-  color: var(--color-heading);
-  opacity: 0.8;
+  color: var(--text-2);
 }
 
 .wrongbook-question {
-  font-size: 0.875rem;
-}
-
-.wrongbook-code {
-  padding: 0.6rem 0.7rem;
-  border-radius: 8px;
-  background: var(--color-background-mute);
-  font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
-  font-size: 0.75rem;
-  line-height: 1.55;
-  white-space: pre-wrap;
-  word-break: break-word;
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: var(--text-1);
 }
 
 .wrongbook-feedback {
-  font-size: 0.8125rem;
-  color: rgb(153, 27, 27);
+  padding: 12px;
+  border-radius: var(--radius-inner);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.65;
 }
 
 .wrongbook-meta {
   display: flex;
-  gap: 0.4rem 1rem;
+  gap: 4px 20px;
   flex-wrap: wrap;
-  padding-top: 0.5rem;
-  border-top: 1px dashed var(--color-border);
-  font-size: 0.75rem;
-  opacity: 0.65;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-2);
 }
 
-@media (max-width: 640px) {
-  .wrongbook-filter select {
+@media (max-width: 1180px) {
+  .wrongbook-card-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wrongbook-block:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 720px) {
+  .wrongbook-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .wrongbook-filter,
+  .wrongbook-filter .field {
     min-width: 0;
-    width: 100%;
   }
 
   .wrongbook-filter-count {
     margin-left: 0;
+    padding-bottom: 0;
+  }
+
+  .wrongbook-card-actions {
+    width: 100%;
+  }
+
+  .wrongbook-card-actions .btn {
+    flex: 1;
   }
 }
 </style>

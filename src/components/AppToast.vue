@@ -1,11 +1,13 @@
 <script setup>
+import { Check, X } from 'lucide-vue-next'
+
 import { useToast } from '../composables/useToast'
 
 const { toasts, dismissToast } = useToast()
 
 const TOAST_ICONS = {
-  correct: 'M4.5 12.75l5.25 5.25L19.5 6.75',
-  wrong: 'M6 6l12 12M18 6 6 18',
+  correct: Check,
+  wrong: X,
 }
 </script>
 
@@ -18,18 +20,9 @@ const TOAST_ICONS = {
         :class="['app-toast', `app-toast-${toast.type}`]"
         role="status"
       >
-        <svg
-          class="app-toast-icon"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path :d="TOAST_ICONS[toast.type]" />
-        </svg>
+        <span class="app-toast-icon" aria-hidden="true">
+          <component :is="TOAST_ICONS[toast.type]" />
+        </span>
         <span class="app-toast-message">{{ toast.message }}</span>
         <button
           type="button"
@@ -37,7 +30,7 @@ const TOAST_ICONS = {
           aria-label="关闭提示"
           @click="dismissToast(toast.id)"
         >
-          ×
+          <X />
         </button>
       </div>
     </TransitionGroup>
@@ -47,9 +40,9 @@ const TOAST_ICONS = {
 <style scoped>
 .app-toast-stack {
   position: fixed;
-  top: 4.5rem;
-  right: 1.5rem;
-  z-index: 20;
+  right: 24px;
+  bottom: 24px;
+  z-index: 40;
   display: flex;
   justify-content: flex-end;
   pointer-events: none;
@@ -59,88 +52,103 @@ const TOAST_ICONS = {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 0.5rem;
+  gap: 8px;
 }
 
 .app-toast {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  min-width: 12rem;
-  max-width: 22rem;
-  padding: 0.6rem 0.7rem;
-  border: 1px solid var(--color-border);
-  border-left: 3px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-background);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-  color: var(--color-text);
-  font-size: 0.875rem;
+  gap: 8px;
+  min-width: 14rem;
+  max-width: 24rem;
+  padding: 12px;
+  border-radius: var(--radius-inner);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-pop);
+  color: var(--text-1);
+  font-size: 13px;
   pointer-events: auto;
 }
 
-.app-toast-correct {
-  border-left-color: hsla(160, 100%, 37%, 1);
-}
-
-.app-toast-wrong {
-  border-left-color: hsla(5, 78%, 55%, 1);
-}
-
 .app-toast-icon {
-  width: 18px;
-  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
   flex: none;
+  border-radius: 7px;
+}
+
+.app-toast-icon :deep(svg) {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.4;
 }
 
 .app-toast-correct .app-toast-icon {
-  color: hsla(160, 100%, 30%, 1);
+  background: var(--success-bg);
+  color: var(--success);
 }
 
 .app-toast-wrong .app-toast-icon {
-  color: hsla(5, 78%, 45%, 1);
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .app-toast-message {
   flex: 1;
+  line-height: 1.5;
 }
 
 .app-toast-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
   flex: none;
-  padding: 0;
   border: none;
-  background: none;
-  color: inherit;
-  font-size: 1rem;
-  line-height: 1;
-  opacity: 0.5;
-  cursor: pointer;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-3);
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.app-toast-close :deep(svg) {
+  width: 14px;
+  height: 14px;
 }
 
 .app-toast-close:hover {
-  opacity: 1;
+  background: var(--bg-hover);
+  color: var(--text-1);
 }
 
 .app-toast-enter-active,
 .app-toast-leave-active {
   transition:
-    opacity 0.2s,
-    transform 0.2s;
+    opacity var(--dur-base) var(--ease),
+    transform var(--dur-base) var(--ease);
 }
 
 .app-toast-enter-from,
 .app-toast-leave-to {
   opacity: 0;
-  transform: translateY(-6px);
+  transform: translateY(8px);
 }
 
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .app-toast-stack {
-    right: 1rem;
-    left: 1rem;
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
   }
 
   .app-toast {
+    min-width: 0;
     max-width: none;
     width: 100%;
   }

@@ -1,6 +1,8 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import { useUiState } from '../composables/useUiState'
+
 const props = defineProps({
   labels: {
     type: Array,
@@ -28,21 +30,14 @@ const props = defineProps({
   },
 })
 
+const { isDark } = useUiState()
+
 const canvasRef = ref(null)
 const loadError = ref(false)
 const hasData = computed(() => props.labels.length > 0 && props.values.length > 0)
 
 let chart = null
 let renderToken = 0
-let themeMedia = null
-
-function prefersDark() {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-color-scheme: dark)').matches
-  )
-}
 
 function readChartApi() {
   return import('chart.js').then((module) => {
@@ -69,19 +64,38 @@ function loadChartApi() {
   return chartApiPromise
 }
 
+/** 图表颜色跟随主题令牌，切换主题时随 watch 重新渲染 */
+function readThemeTokens() {
+  const styles = window.getComputedStyle(document.documentElement)
+  const token = (name, fallback) => styles.getPropertyValue(name).trim() || fallback
+  return {
+    text: token('--text-2', '#666a71'),
+    grid: token('--chart-grid', '#ececea'),
+    surface: token('--bg-card', '#ffffff'),
+    bar: token('--chart-bar', '#1f2328'),
+  }
+}
+
 function buildOptions() {
-  const dark = prefersDark()
-  const textColor = dark ? '#e5e7eb' : '#2c3e50'
-  const gridColor = dark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(44, 62, 80, 0.1)'
+  const colors = readThemeTokens()
   const suffix = props.suffix
 
   return {
     responsive: true,
     maintainAspectRatio: false,
-    animation: { duration: 240 },
+    animation: { duration: 280, easing: 'easeOutCubic' },
+    layout: { padding: { top: 4 } },
     plugins: {
       legend: { display: false },
       tooltip: {
+        backgroundColor: colors.surface,
+        titleColor: colors.text,
+        bodyColor: colors.text,
+        borderColor: colors.grid,
+        borderWidth: 1,
+        padding: 10,
+        cornerRadius: 8,
+        displayColors: false,
         callbacks: {
           label: (context) => `${context.dataset.label || '数值'}：${context.parsed.y}${suffix}`,
         },
@@ -90,15 +104,19 @@ function buildOptions() {
     scales: {
       x: {
         grid: { display: false },
-        ticks: { color: textColor, font: { size: 11 } },
+        border: { color: colors.grid },
+        // 标签放不下时由 Chart.js 自动旋转，避免窄屏下互相重叠
+        ticks: { color: colors.text, font: { size: 11 }, autoSkip: false, maxRotation: 50 },
       },
       y: {
         beginAtZero: true,
         ...(props.max === null || props.max === undefined ? {} : { max: props.max }),
-        grid: { color: gridColor },
+        border: { display: false },
+        grid: { color: colors.grid },
         ticks: {
-          color: textColor,
+          color: colors.text,
           font: { size: 11 },
+          stepSize: props.max === 100 ? 25 : undefined,
           callback: (value) => `${value}${suffix}`,
         },
       },
@@ -126,6 +144,7 @@ async function renderChart() {
       chart = null
     }
     loadError.value = false
+    const colors = readThemeTokens()
     chart = new Chart(canvas, {
       type: 'bar',
       data: {
@@ -134,11 +153,11 @@ async function renderChart() {
           {
             label: props.datasetLabel,
             data: [...props.values],
-            backgroundColor: 'rgba(16, 185, 129, 0.72)',
-            borderColor: 'rgba(5, 150, 105, 1)',
-            borderWidth: 1,
-            borderRadius: 5,
-            maxBarThickness: 48,
+            backgroundColor: colors.bar,
+            borderWidth: 0,
+            borderRadius: { topLeft: 4, topRight: 4, bottomLeft: 0, bottomRight: 0 },
+            borderSkipped: 'bottom',
+            maxBarThickness: 24,
           },
         ],
       },
@@ -152,19 +171,9 @@ async function renderChart() {
   }
 }
 
-function handleThemeChange() {
-  renderChart()
-}
-
 onMounted(async () => {
   await nextTick()
   renderChart()
-  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-    themeMedia = window.matchMedia('(prefers-color-scheme: dark)')
-    if (typeof themeMedia.addEventListener === 'function') {
-      themeMedia.addEventListener('change', handleThemeChange)
-    }
-  }
 })
 
 watch(
@@ -175,28 +184,28 @@ watch(
   { deep: true },
 )
 
+watch(isDark, () => {
+  renderChart()
+})
+
 onBeforeUnmount(() => {
   renderToken += 1
   if (chart) {
     chart.destroy()
     chart = null
   }
-  if (themeMedia && typeof themeMedia.removeEventListener === 'function') {
-    themeMedia.removeEventListener('change', handleThemeChange)
-  }
-  themeMedia = null
 })
 </script>
 
 <template>
   <div class="bar-chart">
-    <p v-if="loadError" class="bar-chart-error" role="alert">图表组件加载失败，请刷新页面重试。</p>
+    <p v-if="loadError" class="bar-chart-error" role="alert">图表暂时无法显示，请刷新页面重试。</p>
     <template v-else-if="hasData">
       <div class="bar-chart-canvas">
         <canvas ref="canvasRef" role="img" :aria-label="ariaLabel"></canvas>
       </div>
     </template>
-    <p v-else class="bar-chart-empty">暂无可展示的数据。</p>
+    <p v-else class="bar-chart-empty">暂时没有可以展示的数据。</p>
   </div>
 </template>
 
@@ -208,7 +217,8 @@ onBeforeUnmount(() => {
 .bar-chart-canvas {
   position: relative;
   width: 100%;
-  height: 260px;
+  height: 248px;
+  overflow: hidden;
 }
 
 .bar-chart-empty,
@@ -216,15 +226,16 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 260px;
-  border: 1px dashed var(--color-border-hover);
-  border-radius: 10px;
-  font-size: 0.8125rem;
-  opacity: 0.7;
+  height: 248px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-inner);
+  font-size: 13px;
+  color: var(--text-2);
 }
 
 .bar-chart-error {
-  color: rgb(153, 27, 27);
-  opacity: 1;
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 </style>

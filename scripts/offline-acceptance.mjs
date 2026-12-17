@@ -23,6 +23,8 @@ const browserCandidates = [
   'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
 ].filter(Boolean)
 
 const browserPath = browserCandidates.find((candidate) => existsSync(candidate))
@@ -290,7 +292,7 @@ try {
   await setEditorSql('SELECT * FROM students')
   await clickButton('执行查询')
   await cdp.waitFor(
-    "document.querySelector('.quest-result')?.innerText.includes('共 10 行 · 6 列')",
+    "(() => { const text = document.querySelector('.quest-result-bar')?.innerText || ''; return text.includes('10 行') && text.includes('6 列') })()",
     '查询返回 10 行 6 列',
     20000,
   )
@@ -307,7 +309,9 @@ try {
   )
   check(
     '提交答案：基础关判定通过并标记已通过',
-    await cdp.evaluate("!!document.querySelector('.quest-chip-done')"),
+    await cdp.evaluate(
+      "document.querySelector('.quest-task-meta .tag.is-success')?.textContent.includes('已通过') === true",
+    ),
   )
 
   await navigate('#/analysis')
@@ -321,15 +325,35 @@ try {
     "document.querySelectorAll('.bar-chart-canvas canvas').length >= 2",
     'Chart.js 柱状图渲染',
   )
-  const chartSummary = await cdp.evaluate(`([...document.querySelectorAll('.bar-chart-canvas canvas')].map((canvas) => {
-    const rect = canvas.getBoundingClientRect()
-    const context = canvas.getContext('2d')
-    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+  // 柱形颜色取自 --chart-bar 令牌，按颜色匹配像素，避免和文字、网格线混淆
+  const barPixels = `((canvas) => {
+    const bar = getComputedStyle(document.documentElement).getPropertyValue('--chart-bar').trim()
+    const match = /^#([0-9a-f]{6})$/i.exec(bar)
+    const target = match
+      ? [0, 2, 4].map((start) => parseInt(match[1].slice(start, start + 2), 16))
+      : [31, 35, 40]
+    const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data
     let colored = 0
     for (let index = 0; index < pixels.length; index += 4) {
-      if (pixels[index + 3] > 0 && pixels[index + 1] > pixels[index]) colored += 1
+      if (
+        pixels[index + 3] > 0 &&
+        Math.abs(pixels[index] - target[0]) <= 12 &&
+        Math.abs(pixels[index + 1] - target[1]) <= 12 &&
+        Math.abs(pixels[index + 2] - target[2]) <= 12
+      ) {
+        colored += 1
+      }
     }
-    return { width: canvas.width, height: canvas.height, cssWidth: rect.width, cssHeight: rect.height, colored }
+    return colored
+  })`
+  // 入场动画期间柱形高度从 0 增长，等柱形画完再统计
+  await cdp.waitFor(
+    `[...document.querySelectorAll('.bar-chart-canvas canvas')].length >= 2 && [...document.querySelectorAll('.bar-chart-canvas canvas')].every((canvas) => ${barPixels}(canvas) >= 50)`,
+    '柱状图柱形绘制完成',
+  )
+  const chartSummary = await cdp.evaluate(`([...document.querySelectorAll('.bar-chart-canvas canvas')].map((canvas) => {
+    const rect = canvas.getBoundingClientRect()
+    return { width: canvas.width, height: canvas.height, cssWidth: rect.width, cssHeight: rect.height, colored: ${barPixels}(canvas) }
   }))`)
   check(
     '分析：Chart.js 按需加载并绘制两张柱状图',
@@ -339,7 +363,7 @@ try {
   )
   check(
     '分析：柱状图包含真实绘制的柱形像素',
-    chartSummary.every((chart) => chart.colored > 0),
+    chartSummary.every((chart) => chart.colored >= 50),
     JSON.stringify(chartSummary.map((chart) => chart.colored)),
   )
   check(
@@ -438,7 +462,7 @@ try {
       downloadPath: downloadDir,
     })
   }
-  await clickButton('导出 JSON 备份')
+  await clickButton('导出备份')
   await cdp.waitFor(
     "document.querySelector('.backup-status.is-success')?.textContent.includes('已导出') === true",
     '导出成功提示',

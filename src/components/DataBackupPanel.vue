@@ -1,7 +1,9 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { CircleAlert, CircleCheck, Download, FileJson, Info, Upload } from 'lucide-vue-next'
 
 import { useBackupStore } from '../stores/backup'
+import { formatDateTime } from '../utils/format'
 
 const backup = useBackupStore()
 
@@ -15,6 +17,13 @@ const skippedCount = computed(() => {
   if (!pending.value) return 0
   const { skippedRecords, skippedSubmissions, skippedMistakes } = pending.value.summary
   return skippedRecords + skippedSubmissions + skippedMistakes
+})
+
+const statusIcon = computed(() => {
+  if (!status.value) return Info
+  if (status.value.type === 'success') return CircleCheck
+  if (status.value.type === 'error') return CircleAlert
+  return Info
 })
 
 function setStatus(type, message) {
@@ -32,13 +41,6 @@ function buildFileName(date = new Date()) {
   return `sql-quest-backup-${stamp}.json`
 }
 
-function formatTimestamp(value) {
-  if (!value) return '未知'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '未知'
-  return date.toLocaleString('zh-CN', { hour12: false })
-}
-
 function exportBackup() {
   try {
     const content = backup.createBackupText()
@@ -54,7 +56,7 @@ function exportBackup() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
     setStatus(
       'success',
-      `已导出 ${fileName}（关卡记录 ${local.value.recordCount} 条、提交 ${local.value.submissionCount} 次、错题 ${local.value.mistakeCount} 条）。`,
+      `已导出 ${fileName}：关卡记录 ${local.value.recordCount} 条、提交 ${local.value.submissionCount} 次、错题 ${local.value.mistakeCount} 条。`,
     )
   } catch (error) {
     setStatus('error', `导出失败：${error instanceof Error ? error.message : '未知错误'}`)
@@ -114,29 +116,33 @@ function confirmImport() {
 </script>
 
 <template>
-  <section class="backup-panel">
-    <header class="backup-head">
+  <section class="backup-panel bento-card">
+    <div class="card-head">
       <div>
-        <p class="backup-eyebrow">数据管理</p>
-        <h2 class="backup-title">学习记录备份</h2>
+        <h2 class="card-title">学习记录备份</h2>
+        <p class="card-note">换设备或清理浏览器前，先把学习记录导出保存</p>
       </div>
-      <p class="backup-local">
-        本机现有：已通过 {{ local.passedCount }} 关 · 提交 {{ local.submissionCount }} 次 · 错题
-        {{ local.mistakeCount }} 条
-      </p>
-    </header>
+      <FileJson class="backup-icon" />
+    </div>
 
     <p class="backup-desc">
-      导出的 JSON 只包含本机的关卡进度、提交流水与错题本，不含任何其他数据。导入会覆盖本机现有学习记录，
-      建议先导出当前备份；文件全程在本机处理，不会上传。
+      备份文件只包含你的关卡进度、提交记录和错题本。导入会覆盖这台设备上现有的学习记录，建议先导出一份当前记录。文件全程在本机处理，不会上传。
     </p>
 
+    <ul class="backup-local">
+      <li><span>已通过</span><strong class="is-num">{{ local.passedCount }} 关</strong></li>
+      <li><span>提交记录</span><strong class="is-num">{{ local.submissionCount }} 次</strong></li>
+      <li><span>错题</span><strong class="is-num">{{ local.mistakeCount }} 条</strong></li>
+    </ul>
+
     <div class="backup-actions">
-      <button type="button" class="backup-button is-primary" :disabled="busy" @click="exportBackup">
-        导出 JSON 备份
+      <button type="button" class="btn is-primary" :disabled="busy" @click="exportBackup">
+        <Download />
+        导出备份
       </button>
-      <button type="button" class="backup-button" :disabled="busy" @click="chooseFile">
-        导入 JSON 备份
+      <button type="button" class="btn" :disabled="busy" @click="chooseFile">
+        <Upload />
+        导入备份
       </button>
       <input
         ref="fileInput"
@@ -151,9 +157,9 @@ function confirmImport() {
     <div v-if="pending" class="backup-confirm" role="alertdialog" aria-label="确认导入备份">
       <p class="backup-confirm-title">确认导入 {{ pending.fileName }}？</p>
       <p class="backup-confirm-text">
-        导入将覆盖本机现有学习记录。备份内容：关卡记录
+        导入将覆盖这台设备上现有的学习记录。备份内容：关卡记录
         {{ pending.summary.recordCount }} 条、提交 {{ pending.summary.submissionCount }} 次、错题
-        {{ pending.summary.mistakeCount }} 条，导出时间 {{ formatTimestamp(pending.exportedAt) }}。
+        {{ pending.summary.mistakeCount }} 条，导出时间 {{ formatDateTime(pending.exportedAt) }}。
       </p>
       <p v-if="skippedCount" class="backup-confirm-warning">
         另有 {{ skippedCount }} 条记录不属于当前关卡（关卡记录 {{ pending.summary.skippedRecords }}
@@ -161,72 +167,70 @@ function confirmImport() {
         条），导入时会被忽略。
       </p>
       <div class="backup-confirm-actions">
-        <button type="button" class="backup-button is-danger" @click="confirmImport">
-          确认覆盖导入
-        </button>
-        <button type="button" class="backup-button" @click="cancelImport">取消</button>
+        <button type="button" class="btn is-danger" @click="confirmImport">确认覆盖导入</button>
+        <button type="button" class="btn" @click="cancelImport">取消</button>
       </div>
     </div>
 
     <p
       v-if="status"
-      class="backup-status"
+      class="backup-status notice"
       :class="`is-${status.type}`"
       :role="status.type === 'error' ? 'alert' : 'status'"
     >
-      {{ status.message }}
+      <component :is="statusIcon" />
+      <span>{{ status.message }}</span>
     </p>
   </section>
 </template>
 
 <style scoped>
 .backup-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 1.1rem;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-background-soft);
+  gap: 16px;
 }
 
-.backup-head {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.backup-eyebrow {
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: hsla(160, 100%, 30%, 1);
-  text-transform: uppercase;
-}
-
-.backup-title {
-  margin-top: 0.15rem;
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--color-heading);
-}
-
-.backup-local {
-  font-size: 0.75rem;
-  opacity: 0.7;
+.backup-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--text-3);
 }
 
 .backup-desc {
-  font-size: 0.8125rem;
-  line-height: 1.6;
-  opacity: 0.8;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--text-2);
+}
+
+.backup-local {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.backup-local li {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 12px;
+  border-radius: var(--radius-inner);
+  background: var(--bg-subtle);
+}
+
+.backup-local span {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.backup-local strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-1);
 }
 
 .backup-actions {
   display: flex;
-  gap: 0.5rem;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -238,93 +242,46 @@ function confirmImport() {
   pointer-events: none;
 }
 
-.backup-button {
-  padding: 0.45rem 0.85rem;
-  border: 1px solid var(--color-border-hover);
-  border-radius: 8px;
-  background: var(--color-background-soft);
-  color: var(--color-text);
-  font-size: 0.8125rem;
-  cursor: pointer;
-  transition:
-    background-color 0.2s,
-    border-color 0.2s;
-}
-
-.backup-button:hover:not(:disabled) {
-  background: var(--color-background-mute);
-}
-
-.backup-button.is-primary {
-  border-color: hsla(160, 100%, 30%, 1);
-  background: hsla(160, 100%, 30%, 1);
-  color: #fff;
-}
-
-.backup-button.is-primary:hover:not(:disabled) {
-  background: hsla(160, 100%, 26%, 1);
-}
-
-.backup-button.is-danger {
-  border-color: rgba(220, 38, 38, 0.5);
-  background: rgba(220, 38, 38, 0.1);
-  color: rgb(153, 27, 27);
-}
-
-.backup-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
 .backup-confirm {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
-  padding: 0.8rem;
-  border: 1px solid rgba(217, 119, 6, 0.4);
-  border-radius: 10px;
-  background: rgba(217, 119, 6, 0.08);
-  font-size: 0.8125rem;
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--radius-inner);
+  background: var(--warning-bg);
+  font-size: 13px;
+  line-height: 1.65;
 }
 
 .backup-confirm-title {
   font-weight: 600;
-  color: var(--color-heading);
+  color: var(--warning);
 }
 
 .backup-confirm-text {
-  opacity: 0.9;
+  color: var(--text-1);
 }
 
 .backup-confirm-warning {
-  color: rgb(146, 64, 14);
+  color: var(--warning);
 }
 
 .backup-confirm-actions {
   display: flex;
-  gap: 0.5rem;
+  gap: 8px;
   flex-wrap: wrap;
-  margin-top: 0.25rem;
+  margin-top: 4px;
 }
 
-.backup-status {
-  padding: 0.45rem 0.7rem;
-  border-radius: 8px;
-  font-size: 0.8125rem;
-}
+@media (max-width: 720px) {
+  .backup-local {
+    grid-template-columns: minmax(0, 1fr);
+  }
 
-.backup-status.is-success {
-  background: rgba(22, 163, 74, 0.12);
-  color: rgb(21, 128, 61);
-}
-
-.backup-status.is-error {
-  background: rgba(220, 38, 38, 0.1);
-  color: rgb(153, 27, 27);
-}
-
-.backup-status.is-info {
-  background: var(--color-background-mute);
-  color: var(--color-text);
+  .backup-local li {
+    flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
+  }
 }
 </style>

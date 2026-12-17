@@ -1,53 +1,179 @@
-/* color palette from <https://github.com/vuejs/theme> */
-:root {
-  --vt-c-white: #ffffff;
-  --vt-c-white-soft: #f8f8f8;
-  --vt-c-white-mute: #f2f2f2;
+/*
+ * 设计令牌与基础重置。
+ * 浅色为默认主题；深色由 <html data-theme="dark"> 激活，两套主题只在这里定义一次。
+ */
 
-  --vt-c-black: #181818;
-  --vt-c-black-soft: #222222;
-  --vt-c-black-mute: #282828;
+:root,
+[data-theme='light'] {
+  color-scheme: light;
 
-  --vt-c-indigo: #2c3e50;
+  /* 表面 */
+  --bg-page: #f3f3f1;
+  --bg-card: #ffffff;
+  --bg-subtle: #f5f5f3;
+  --bg-hover: #ececea;
+  --bg-active: #e4e4e1;
 
-  --vt-c-divider-light-1: rgba(60, 60, 60, 0.29);
-  --vt-c-divider-light-2: rgba(60, 60, 60, 0.12);
-  --vt-c-divider-dark-1: rgba(84, 84, 84, 0.65);
-  --vt-c-divider-dark-2: rgba(84, 84, 84, 0.48);
+  /* 文字 */
+  --text-1: #1f2328;
+  --text-2: #666a71;
+  --text-3: #8b8f96;
 
-  --vt-c-text-light-1: var(--vt-c-indigo);
-  --vt-c-text-light-2: rgba(60, 60, 60, 0.66);
-  --vt-c-text-dark-1: var(--vt-c-white);
-  --vt-c-text-dark-2: rgba(235, 235, 235, 0.64);
+  /* 主色：墨黑。按钮、进度、图表、激活态统一使用 */
+  --primary: #1f2328;
+  --primary-solid: #1f2328;
+  --primary-solid-hover: #363b43;
+  --primary-ink: #1f2328;
+  --on-primary: #ffffff;
+
+  /* 粉彩底色：只做卡片背景，文字仍用墨黑 */
+  --tint-mint: #cde5e1;
+  --tint-pink: #f8c8dc;
+  --tint-butter: #fbe3a0;
+  --tint-lavender: #cfc4e8;
+  --tint-sky: #d3e6f5;
+  /* 同色系深一档：只用于卡片里的装饰图形 */
+  --tint-mint-deep: #adcdc8;
+  --tint-pink-deep: #ecb0c8;
+  --tint-butter-deep: #e9cd86;
+  --tint-lavender-deep: #b4a9d6;
+  --tint-sky-deep: #b6d0e4;
+  --ink-soft: #4a4f57;
+  --track-tint: rgba(31, 35, 40, 0.16);
+  --border-tint: rgba(31, 35, 40, 0.12);
+
+  /* 语义色 */
+  --success: #166534;
+  --success-bg: #d8f0e3;
+  --success-border: #b9dfc8;
+  --danger: #b3261e;
+  --danger-bg: #fde4e1;
+  --danger-border: #f6c3bd;
+  --warning: #7a4d00;
+  --warning-bg: #fbe3a0;
+  --warning-border: #f3d27c;
+
+  /* 线条与阴影 */
+  --border: #e7e7e4;
+  --border-strong: #d9d9d5;
+  --track: rgba(31, 35, 40, 0.14);
+  --backdrop: rgba(31, 35, 40, 0.36);
+  --shadow-hover: 0 14px 32px -18px rgba(31, 35, 40, 0.22);
+  --shadow-btn: 0 1px 2px rgba(31, 35, 40, 0.08);
+  --shadow-pop: 0 24px 56px -16px rgba(31, 35, 40, 0.24);
+  --focus-ring: 0 0 0 3px rgba(31, 35, 40, 0.18);
+
+  /* 图表 */
+  --chart-bar: #1f2328;
+  --chart-grid: #ececea;
+
+  /* 代码高亮 */
+  --syn-keyword: #1f2328;
+  --syn-string: #166534;
+  --syn-number: #8a5a00;
+  --syn-comment: #8b8f96;
+  --syn-type: #1d5f8a;
+  --syn-operator: #666a71;
 }
 
-/* semantic color variables for this project */
-:root {
-  --color-background: var(--vt-c-white);
-  --color-background-soft: var(--vt-c-white-soft);
-  --color-background-mute: var(--vt-c-white-mute);
+[data-theme='dark'] {
+  color-scheme: dark;
 
-  --color-border: var(--vt-c-divider-light-2);
-  --color-border-hover: var(--vt-c-divider-light-1);
+  --bg-page: #111214;
+  --bg-card: #1b1c1f;
+  --bg-subtle: #242528;
+  --bg-hover: #2c2d31;
+  --bg-active: #34363b;
 
-  --color-heading: var(--vt-c-text-light-1);
-  --color-text: var(--vt-c-text-light-1);
+  --text-1: #f2f2ef;
+  --text-2: #a9abb0;
+  --text-3: #7d8087;
 
-  --section-gap: 160px;
+  --primary: #f2f2ef;
+  --primary-solid: #f2f2ef;
+  --primary-solid-hover: #d9d9d5;
+  --primary-ink: #f2f2ef;
+  --on-primary: #1f2328;
+
+  --tint-mint: #20302d;
+  --tint-pink: #35252c;
+  --tint-butter: #35301f;
+  --tint-lavender: #2b2838;
+  --tint-sky: #22303a;
+  --tint-mint-deep: #344a45;
+  --tint-pink-deep: #523a44;
+  --tint-butter-deep: #51482d;
+  --tint-lavender-deep: #423d54;
+  --tint-sky-deep: #364855;
+  --ink-soft: #b9bcc2;
+  --track-tint: rgba(242, 242, 239, 0.16);
+  --border-tint: rgba(242, 242, 239, 0.12);
+
+  --success: #8fd6ae;
+  --success-bg: #1d3329;
+  --success-border: #2c4d3b;
+  --danger: #f2a39b;
+  --danger-bg: #3a2224;
+  --danger-border: #5a3234;
+  --warning: #f0d28a;
+  --warning-bg: #35301f;
+  --warning-border: #544a2c;
+
+  --border: #2a2b2f;
+  --border-strong: #3a3b40;
+  --track: rgba(242, 242, 239, 0.14);
+  --backdrop: rgba(0, 0, 0, 0.56);
+  --shadow-hover: 0 14px 32px -18px rgba(0, 0, 0, 0.6);
+  --shadow-btn: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-pop: 0 24px 56px -16px rgba(0, 0, 0, 0.7);
+  --focus-ring: 0 0 0 3px rgba(242, 242, 239, 0.24);
+
+  --chart-bar: #f2f2ef;
+  --chart-grid: #2a2b2f;
+
+  --syn-keyword: #f2f2ef;
+  --syn-string: #8fd6ae;
+  --syn-number: #f0d28a;
+  --syn-comment: #7d8087;
+  --syn-type: #8fc3e6;
+  --syn-operator: #a9abb0;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-background: var(--vt-c-black);
-    --color-background-soft: var(--vt-c-black-soft);
-    --color-background-mute: var(--vt-c-black-mute);
+:root {
+  /* 字体：英文优先 Inter（未安装时回退系统字体），中文使用本地系统字体；不加载任何在线字体 */
+  --font-sans:
+    Inter, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  --font-mono:
+    'SF Mono', ui-monospace, 'Cascadia Code', 'Fira Code', Menlo, Consolas, 'PingFang SC',
+    'Microsoft YaHei', monospace;
 
-    --color-border: var(--vt-c-divider-dark-2);
-    --color-border-hover: var(--vt-c-divider-dark-1);
+  /* 4 / 8 间距系统 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --bento-gap: 20px;
+  --card-pad: 24px;
 
-    --color-heading: var(--vt-c-text-dark-1);
-    --color-text: var(--vt-c-text-dark-2);
-  }
+  /* 圆角 */
+  --radius-card: 24px;
+  --radius-inner: 16px;
+  --radius-btn: 12px;
+  --radius-tag: 999px;
+
+  /* 尺寸 */
+  --nav-width: 248px;
+  --nav-width-collapsed: 84px;
+
+  /* 动效：150–300ms */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --dur-slow: 280ms;
 }
 
 *,
@@ -55,22 +181,91 @@
 *::after {
   box-sizing: border-box;
   margin: 0;
-  font-weight: normal;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   min-height: 100vh;
-  color: var(--color-text);
-  background: var(--color-background);
-  transition:
-    color 0.5s,
-    background-color 0.5s;
+  overflow-x: hidden;
+  background: var(--bg-page);
+  color: var(--text-1);
+  font-family: var(--font-sans);
+  font-size: 14px;
   line-height: 1.6;
-  font-family:
-    Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell,
-    'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  font-size: 15px;
-  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--font-mono);
+}
+
+svg {
+  display: block;
+}
+
+::selection {
+  background: var(--tint-butter);
+  color: var(--text-1);
+}
+
+/* 主题切换期间让所有表面一起过渡，切换完成后移除该类 */
+html.is-switching-theme *,
+html.is-switching-theme *::before,
+html.is-switching-theme *::after {
+  transition:
+    background-color var(--dur-slow) var(--ease),
+    border-color var(--dur-slow) var(--ease),
+    color var(--dur-slow) var(--ease),
+    fill var(--dur-slow) var(--ease),
+    stroke var(--dur-slow) var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

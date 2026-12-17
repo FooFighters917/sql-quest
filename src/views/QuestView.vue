@@ -1,18 +1,35 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import {
+  CircleCheck,
+  CircleX,
+  Database,
+  Eye,
+  EyeOff,
+  Lightbulb,
+  LoaderCircle,
+  Play,
+  RotateCcw,
+  Send,
+  Table2,
+  TriangleAlert,
+  Undo2,
+} from 'lucide-vue-next'
 
 import ResultTable from '../components/ResultTable.vue'
 import SqlEditor from '../components/SqlEditor.vue'
+import { useEscapeKey } from '../composables/useEscapeKey'
 import { useToast } from '../composables/useToast'
 import { getLevelConfig, listConfiguredLevels } from '../data/levelConfigs'
-import { DIFFICULTY_LABELS } from '../data/levels'
+import { DIFFICULTY, DIFFICULTY_LABELS } from '../data/levels'
 import { judgeSubmission } from '../engine/judge'
 import { createSqlEngine } from '../engine/sqlEngine'
 import { ENGINE_EVENT, ERROR_CATEGORY } from '../engine/workerProtocol'
 import { useLevelsStore } from '../stores/levels'
 import { useMistakesStore } from '../stores/mistakes'
 import { useProgressStore } from '../stores/progress'
+import { formatDateTime } from '../utils/format'
 
 const configuredIds = new Set(listConfiguredLevels().map((level) => level.id))
 
@@ -49,6 +66,10 @@ const actionNotice = ref('')
 
 const editorRef = ref(null)
 
+useEscapeKey(showAnswerConfirm, () => {
+  showAnswerConfirm.value = false
+})
+
 let engine = null
 let unsubscribe = null
 
@@ -60,14 +81,23 @@ const difficultyLabel = computed(
   () => DIFFICULTY_LABELS[levelConfig.value?.difficulty] || levelConfig.value?.difficulty || '',
 )
 
+const difficultyTone = computed(() => {
+  const difficulty = levelConfig.value?.difficulty
+  if (difficulty === DIFFICULTY.BASIC) return 'is-mint'
+  if (difficulty === DIFFICULTY.INTERMEDIATE) return 'is-butter'
+  if (difficulty === DIFFICULTY.COMPREHENSIVE) return 'is-pink'
+  return ''
+})
+
 const hintTotal = computed(() => levelConfig.value?.hints?.length || 0)
 const revealedHints = computed(() => (levelConfig.value?.hints || []).slice(0, hintCount.value))
 const hintLabel = computed(() => {
   if (!hintTotal.value) return '暂无提示'
-  return hintCount.value >= hintTotal.value ? `提示 ${hintTotal.value}/${hintTotal.value}` : `提示 ${hintCount.value}/${hintTotal.value}`
+  return `提示 ${hintCount.value}/${hintTotal.value}`
 })
 
 const levelRecord = computed(() => progress.records[selectedLevelId.value] || null)
+const isPassed = computed(() => Boolean(levelConfig.value && progress.isPassed(levelConfig.value.id)))
 
 const retryMistakeId = computed(() =>
   typeof route.query.retry === 'string' ? route.query.retry : '',
@@ -79,10 +109,11 @@ const isRetryMode = computed(
   () => Boolean(retryTarget.value) && retryTarget.value.levelId === selectedLevelId.value,
 )
 
-function formatTimestamp(timestamp) {
-  if (!timestamp) return ''
-  return new Date(timestamp).toLocaleString('zh-CN', { hour12: false })
-}
+const matchPercent = computed(() =>
+  judgement.value ? Math.round(judgement.value.matchRate * 100) : 0,
+)
+
+const diffSamples = computed(() => judgement.value?.details?.samples || [])
 
 async function activateLevel(levelId) {
   const config = getLevelConfig(levelId)
@@ -100,7 +131,7 @@ async function activateLevel(levelId) {
   initializing.value = true
   try {
     await engine.init({ schemaSQL: config.schemaSQL, seedSQL: config.seedSQL })
-  } catch (error) {
+  } catch {
     showWrong('练习环境初始化失败，请重试')
   } finally {
     initializing.value = false
@@ -162,7 +193,7 @@ function recordMistake(outcome) {
   if (target && target.levelId === level.id) {
     mistakes.recordRetry(target.id, false)
   }
-  showWrong('这次还没通过，看看右侧的反馈')
+  showWrong('这次还没通过，看看「结果与反馈」里的说明')
 }
 
 async function submitAnswer() {
@@ -277,82 +308,99 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="quest-page">
-    <header class="quest-header">
-      <div>
-        <h1>实训闯关</h1>
-        <p class="quest-subtitle">在浏览器内的 SQLite 中真实执行 SQL，按结果集判定对错。</p>
-      </div>
-      <div class="quest-level-picker">
-        <label for="quest-level-select">选择关卡</label>
-        <select
-          id="quest-level-select"
-          :value="selectedLevelId"
-          :disabled="busy || initializing"
-          @change="onLevelChange"
-        >
-          <option v-for="level in levelOptions" :key="level.id" :value="level.id">
-            {{ level.title }}{{ configuredIds.has(level.id) ? '' : '（待开放）' }}
-          </option>
-        </select>
-      </div>
-    </header>
-
-    <div v-if="levelConfig" class="quest-grid">
-      <aside class="quest-panel quest-task-panel">
+    <div v-if="levelConfig" class="bento-grid quest-grid">
+      <!-- 任务说明 -->
+      <aside class="bento-card quest-task-panel span-4">
         <div class="quest-task-meta">
-          <span class="quest-chip">{{ difficultyLabel }}</span>
-          <span class="quest-chip quest-chip-muted">{{ levelConfig.knowledgePoint }}</span>
-          <span v-if="progress.isPassed(levelConfig.id)" class="quest-chip quest-chip-done">
-            已通过
-          </span>
+          <span class="tag" :class="difficultyTone">{{ difficultyLabel }}</span>
+          <span class="tag">{{ levelConfig.knowledgePoint }}</span>
+          <span v-if="isPassed" class="tag is-success"><CircleCheck /> 已通过</span>
         </div>
-        <h2 class="quest-panel-title">{{ levelConfig.title }}</h2>
+
+        <h2 class="quest-task-title">{{ levelConfig.title }}</h2>
         <p class="quest-task-text">{{ levelConfig.task }}</p>
 
-        <div v-if="levelRecord" class="quest-record">
-          <span>累计提交 {{ levelRecord.submissionCount }} 次</span>
-          <span v-if="levelRecord.firstPassedAt">
-            首次通过 {{ formatTimestamp(levelRecord.firstPassedAt) }}
-          </span>
+        <p v-if="levelRecord" class="quest-record">
+          累计提交 {{ levelRecord.submissionCount }} 次
+          <template v-if="levelRecord.firstPassedAt">
+            · 首次通过 {{ formatDateTime(levelRecord.firstPassedAt) }}
+          </template>
+        </p>
+
+        <div class="quest-task-tools">
+          <button
+            type="button"
+            class="btn is-sm"
+            :disabled="!canRun || hintCount >= hintTotal"
+            @click="revealHint"
+          >
+            <Lightbulb />
+            {{ hintLabel }}
+          </button>
+          <button type="button" class="btn is-sm" :disabled="!canRun" @click="requestAnswer">
+            <EyeOff v-if="answerRevealed" />
+            <Eye v-else />
+            {{ answerRevealed ? '收起答案' : '查看答案' }}
+          </button>
         </div>
 
-        <details class="quest-schema">
-          <summary>查看表结构</summary>
-          <pre>{{ levelConfig.schemaSQL }}</pre>
-        </details>
-
-        <div class="quest-hints">
-          <p class="quest-section-label">提示</p>
-          <ol v-if="revealedHints.length" class="quest-hint-list">
-            <li v-for="(hint, index) in revealedHints" :key="index">{{ hint }}</li>
-          </ol>
-          <p v-else class="quest-hint-placeholder">
-            需要帮助时点击操作区「{{ hintLabel }}」，提示会逐条展开。
-          </p>
-        </div>
+        <ol v-if="revealedHints.length" class="quest-hint-list">
+          <li v-for="(hint, index) in revealedHints" :key="index">
+            <span class="quest-hint-index">{{ index + 1 }}</span>
+            <span>{{ hint }}</span>
+          </li>
+        </ol>
+        <p v-else class="quest-hint-placeholder">
+          卡住的时候点一下「提示」，提示会一条一条展开。
+        </p>
 
         <section v-if="answerRevealed" class="quest-answer">
-          <p class="quest-section-label">参考答案</p>
+          <p class="card-eyebrow">参考答案</p>
           <div
             v-for="(query, index) in levelConfig.referenceQueries"
             :key="index"
             class="quest-answer-item"
           >
-            <pre>{{ query }}</pre>
-            <button type="button" class="quest-link-button" @click="applyAnswer(query)">
+            <pre class="code-block">{{ query }}</pre>
+            <button type="button" class="btn is-ghost is-sm" @click="applyAnswer(query)">
               填入编辑器
             </button>
           </div>
-          <p class="quest-section-label">知识点解析</p>
+          <p class="card-eyebrow">知识点解析</p>
           <p class="quest-answer-text">{{ levelConfig.explanation }}</p>
           <p class="quest-answer-source">出处：{{ levelConfig.source }}</p>
         </section>
+
+        <details class="quest-schema">
+          <summary>
+            <Database />
+            查看本关用到的表结构
+          </summary>
+          <pre class="code-block">{{ levelConfig.schemaSQL }}</pre>
+        </details>
       </aside>
 
-      <section class="quest-panel quest-editor-panel">
-        <div class="quest-panel-heading">
-          <h2 class="quest-panel-title">SQL 编辑器</h2>
-          <span v-if="initializing" class="quest-status">正在准备练习环境…</span>
+      <!-- 编辑器 -->
+      <section class="bento-card quest-editor-panel span-8">
+        <div class="card-head quest-editor-head">
+          <div>
+            <h2 class="card-title">SQL 编辑器</h2>
+            <p class="card-note">Ctrl / Cmd + Enter 快速执行查询</p>
+          </div>
+          <div class="quest-level-picker">
+            <label class="quest-level-label" for="quest-level-select">选择关卡</label>
+            <select
+              id="quest-level-select"
+              class="field"
+              :value="selectedLevelId"
+              :disabled="busy || initializing"
+              @change="onLevelChange"
+            >
+              <option v-for="level in levelOptions" :key="level.id" :value="level.id">
+                {{ level.title }}{{ configuredIds.has(level.id) ? '' : '（暂无内容）' }}
+              </option>
+            </select>
+          </div>
         </div>
 
         <SqlEditor
@@ -362,83 +410,73 @@ onBeforeUnmount(() => {
           placeholder="在这里输入 SQL，例如：SELECT * FROM students;"
           @run="runQuery"
         />
-        <p class="quest-editor-hint">Ctrl / Cmd + Enter 执行查询</p>
 
         <div class="quest-actions">
-          <button type="button" class="quest-button is-primary" :disabled="!canRun" @click="runQuery">
+          <button type="button" class="btn is-primary" :disabled="!canRun" @click="runQuery">
+            <Play />
             执行查询
           </button>
-          <button type="button" class="quest-button" :disabled="!canRun" @click="submitAnswer">
+          <button type="button" class="btn is-soft" :disabled="!canRun" @click="submitAnswer">
+            <Send />
             提交答案
           </button>
           <button
             type="button"
-            class="quest-button"
+            class="btn"
             :disabled="!canRun || (!result && !judgement)"
             @click="retryAttempt"
           >
+            <Undo2 />
             重试
           </button>
           <button
             type="button"
-            class="quest-button"
+            class="btn"
             :disabled="!engineReady || busy || !levelConfig"
             @click="resetEnvironment"
           >
+            <RotateCcw />
             重置环境
           </button>
-          <button
-            type="button"
-            class="quest-button"
-            :disabled="!canRun || hintCount >= hintTotal"
-            @click="revealHint"
-          >
-            {{ hintLabel }}
-          </button>
-          <button
-            type="button"
-            class="quest-button"
-            :disabled="!canRun"
-            @click="requestAnswer"
-          >
-            {{ answerRevealed ? '收起答案' : '查看答案' }}
-          </button>
+          <span v-if="initializing" class="quest-status">
+            <LoaderCircle class="is-spinning" />
+            正在准备练习环境…
+          </span>
         </div>
 
-        <div v-if="showAnswerConfirm" class="quest-answer-confirm" role="alertdialog">
-          <p>查看答案会直接显示参考答案与知识点解析，确认现在查看吗？</p>
-          <div class="quest-answer-confirm-actions">
-            <button type="button" class="quest-button is-danger" @click="confirmAnswer">
-              确认查看
-            </button>
-            <button type="button" class="quest-button" @click="showAnswerConfirm = false">
-              取消
-            </button>
-          </div>
-        </div>
-
-        <p v-if="environmentNotice" class="quest-notice is-alert" role="status">
-          {{ environmentNotice }}
+        <p v-if="environmentNotice" class="notice is-danger" role="status">
+          <TriangleAlert />
+          <span>{{ environmentNotice }}</span>
         </p>
-        <p v-if="actionNotice" class="quest-notice" role="status">{{ actionNotice }}</p>
+        <p v-if="actionNotice" class="notice is-info" role="status">
+          <CircleCheck />
+          <span>{{ actionNotice }}</span>
+        </p>
       </section>
 
-      <section class="quest-panel quest-result-panel">
-        <h2 class="quest-panel-title">结果与反馈</h2>
+      <!-- 结果与反馈 -->
+      <section class="bento-card quest-result-panel span-12">
+        <div class="card-head">
+          <h2 class="card-title">结果与反馈</h2>
+          <Table2 class="quest-result-icon" />
+        </div>
 
-        <div v-if="isRetryMode" class="quest-retry-banner">
-          <p class="quest-retry-title">错题复练中</p>
-          <p class="quest-retry-text">
-            {{ retryTarget.knowledgePoint }} · {{ levelsStore.byId(retryTarget.levelId)?.title }}
-            （已答错 {{ retryTarget.wrongCount }} 次）
-          </p>
-          <p class="quest-retry-text">
-            {{
-              retryTarget.mastered
-                ? '该错题已标记为掌握，仍可继续练习巩固。'
-                : '提交通过后该错题将自动标记为已掌握。'
-            }}
-          </p>
+        <div v-if="isRetryMode" class="notice is-warning quest-retry-banner">
+          <RotateCcw />
+          <div>
+            <p class="quest-retry-title">错题复练中</p>
+            <p class="quest-retry-text">
+              {{ retryTarget.knowledgePoint }} · {{ levelsStore.byId(retryTarget.levelId)?.title }}（已答错
+              {{ retryTarget.wrongCount }} 次）
+            </p>
+            <p class="quest-retry-text">
+              {{
+                retryTarget.mastered
+                  ? '这道错题已标记为掌握，仍可继续练习巩固。'
+                  : '提交通过后，这道错题会自动标记为已掌握。'
+              }}
+            </p>
+          </div>
         </div>
 
         <div
@@ -446,12 +484,18 @@ onBeforeUnmount(() => {
           class="quest-feedback"
           :class="judgement.passed ? 'is-correct' : 'is-wrong'"
         >
-          <p class="quest-feedback-title">{{ judgement.passed ? '判定通过' : '判定未通过' }}</p>
+          <div class="quest-feedback-head">
+            <component :is="judgement.passed ? CircleCheck : CircleX" class="quest-feedback-icon" />
+            <h3 class="quest-feedback-title">{{ judgement.passed ? '判定通过' : '判定未通过' }}</h3>
+            <span class="quest-feedback-meta">匹配度 {{ matchPercent }}%</span>
+            <span v-if="judgement.errorCategory" class="tag is-danger">
+              {{ judgement.errorCategory }}
+            </span>
+          </div>
           <p class="quest-feedback-text">{{ judgement.feedback }}</p>
-          <p class="quest-feedback-meta">
-            匹配度 {{ Math.round(judgement.matchRate * 100) }}%
-            <span v-if="judgement.errorCategory"> · 错误分类 {{ judgement.errorCategory }}</span>
-          </p>
+          <ul v-if="!judgement.passed && diffSamples.length" class="quest-feedback-samples">
+            <li v-for="(sample, index) in diffSamples" :key="index">{{ sample }}</li>
+          </ul>
         </div>
 
         <ResultTable :result="result" />
@@ -459,373 +503,397 @@ onBeforeUnmount(() => {
     </div>
 
     <p v-else class="quest-unavailable">
-      该关卡内容尚未配置。当前开放 {{ configuredLevels.length }} 道关卡，可在上方下拉框中切换。
+      这道关卡的内容还没有准备好。目前开放 {{ configuredLevels.length }} 道关卡，可以在关卡下拉框中切换。
     </p>
+
+    <Teleport to="body">
+      <Transition name="modal-fade">
+        <div v-if="showAnswerConfirm" class="modal-backdrop" @click.self="showAnswerConfirm = false">
+          <div
+            class="modal-panel"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="quest-answer-confirm-title"
+          >
+            <h2 id="quest-answer-confirm-title" class="modal-title">现在查看参考答案？</h2>
+            <p class="modal-body">
+              查看答案会直接显示参考答案和知识点解析。自己先试着写一写，哪怕没通过，印象也会更深。
+            </p>
+            <div class="modal-actions">
+              <button type="button" class="btn" @click="showAnswerConfirm = false">再想想</button>
+              <button type="button" class="btn is-danger" @click="confirmAnswer">确认查看</button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </section>
 </template>
 
 <style scoped>
 .quest-page {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.quest-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.quest-subtitle {
-  margin-top: 0.25rem;
-  font-size: 0.875rem;
-  opacity: 0.7;
-}
-
-.quest-level-picker {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  font-size: 0.8125rem;
-}
-
-.quest-level-picker select {
-  min-width: 15rem;
-  padding: 0.4rem 0.6rem;
-  border: 1px solid var(--color-border-hover);
-  border-radius: 8px;
-  background: var(--color-background-soft);
-  color: var(--color-text);
-  font-size: 0.875rem;
+  min-width: 0;
 }
 
 .quest-grid {
-  display: grid;
-  grid-template-columns: minmax(17rem, 0.95fr) minmax(21rem, 1.15fr) minmax(19rem, 1fr);
-  gap: 1rem;
   align-items: start;
 }
 
-.quest-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 0.55rem;
-  min-width: 0;
-  padding: 1.1rem;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-background-soft);
-}
+/* ---------- 任务说明 ---------- */
 
-.quest-panel-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.quest-panel-title {
-  font-size: 1rem;
-  font-weight: 600;
-  color: var(--color-heading);
-}
-
-.quest-status {
-  font-size: 0.75rem;
-  opacity: 0.65;
+.quest-task-panel {
+  gap: 12px;
 }
 
 .quest-task-meta {
   display: flex;
-  gap: 0.4rem;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
-.quest-chip {
-  padding: 0.1rem 0.55rem;
-  border-radius: 999px;
-  background: hsla(160, 100%, 37%, 0.16);
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: hsla(160, 100%, 26%, 1);
-}
-
-.quest-chip-muted {
-  background: var(--color-background-mute);
-  color: var(--color-text);
-  opacity: 0.8;
-}
-
-.quest-chip-done {
-  background: rgba(22, 163, 74, 0.16);
-  color: rgb(21, 128, 61);
+.quest-task-title {
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--text-1);
 }
 
 .quest-task-text {
-  font-size: 0.9375rem;
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--text-1);
 }
 
 .quest-record {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.quest-task-tools {
   display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  font-size: 0.75rem;
-  opacity: 0.7;
-}
-
-.quest-schema summary {
-  cursor: pointer;
-  font-size: 0.8125rem;
-  opacity: 0.75;
-}
-
-.quest-schema pre,
-.quest-answer-item pre {
-  margin-top: 0.5rem;
-  padding: 0.6rem 0.7rem;
-  border-radius: 8px;
-  background: var(--color-background-mute);
-  font-family: 'Cascadia Code', 'Fira Code', Consolas, monospace;
-  font-size: 0.75rem;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.quest-section-label {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--color-heading);
-}
-
-.quest-hints {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 4px;
 }
 
 .quest-hint-list {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
-  padding-left: 1.1rem;
-  font-size: 0.8125rem;
-  opacity: 0.9;
+  gap: 8px;
+}
+
+.quest-hint-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-inner);
+  background: var(--tint-butter);
+  color: var(--text-1);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.quest-hint-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .quest-hint-placeholder {
-  font-size: 0.8125rem;
-  opacity: 0.6;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--text-2);
 }
 
 .quest-answer {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  padding-top: 0.5rem;
-  border-top: 1px dashed var(--color-border-hover);
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 
 .quest-answer-item {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.25rem;
+  gap: 4px;
 }
 
-.quest-link-button {
-  padding: 0;
-  border: none;
-  background: none;
-  color: hsla(160, 100%, 30%, 1);
-  font-size: 0.75rem;
-  cursor: pointer;
+.quest-answer-item .code-block {
+  width: 100%;
 }
 
 .quest-answer-text {
-  font-size: 0.8125rem;
-  opacity: 0.88;
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--text-1);
 }
 
 .quest-answer-source {
-  font-size: 0.75rem;
-  opacity: 0.6;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-2);
 }
+
+.quest-schema {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.quest-schema summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-2);
+  transition: color var(--dur-fast) var(--ease);
+}
+
+.quest-schema summary:hover {
+  color: var(--text-1);
+}
+
+.quest-schema summary :deep(svg) {
+  width: 14px;
+  height: 14px;
+}
+
+.quest-schema .code-block {
+  margin-top: 8px;
+  max-height: 260px;
+  overflow: auto;
+}
+
+/* ---------- 编辑器 ---------- */
 
 .quest-editor-panel {
-  gap: 0.6rem;
+  gap: 16px;
 }
 
-.quest-editor-hint {
-  font-size: 0.75rem;
-  opacity: 0.6;
+.quest-editor-head {
+  align-items: center;
+}
+
+.quest-level-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.quest-level-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.quest-level-picker .field {
+  width: 232px;
 }
 
 .quest-actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
-  gap: 0.5rem;
-}
-
-.quest-button {
-  padding: 0.45rem 0.8rem;
-  border: 1px solid var(--color-border-hover);
-  border-radius: 8px;
-  background: var(--color-background-soft);
-  color: var(--color-text);
-  font-size: 0.8125rem;
-  cursor: pointer;
-  transition:
-    background-color 0.2s,
-    border-color 0.2s;
-}
-
-.quest-button:hover:not(:disabled) {
-  background: var(--color-background-mute);
-}
-
-.quest-button.is-primary {
-  border-color: hsla(160, 100%, 30%, 1);
-  background: hsla(160, 100%, 30%, 1);
-  color: #fff;
-}
-
-.quest-button.is-primary:hover:not(:disabled) {
-  background: hsla(160, 100%, 26%, 1);
-}
-
-.quest-button.is-danger {
-  border-color: rgba(220, 38, 38, 0.5);
-  background: rgba(220, 38, 38, 0.1);
-  color: rgb(153, 27, 27);
-}
-
-.quest-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.quest-answer-confirm {
   display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  border: 1px solid rgba(220, 38, 38, 0.35);
-  border-radius: 10px;
-  background: rgba(220, 38, 38, 0.05);
-  font-size: 0.8125rem;
-}
-
-.quest-answer-confirm-actions {
-  display: flex;
-  gap: 0.5rem;
+  align-items: center;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
-.quest-notice {
-  padding: 0.35rem 0.7rem;
-  border-radius: 8px;
-  background: hsla(160, 100%, 37%, 0.12);
-  color: hsla(160, 100%, 24%, 1);
-  font-size: 0.8125rem;
+.quest-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-2);
 }
 
-.quest-notice.is-alert {
-  background: rgba(220, 38, 38, 0.08);
-  color: rgb(153, 27, 27);
+.quest-status :deep(svg) {
+  width: 14px;
+  height: 14px;
 }
+
+.is-spinning {
+  animation: quest-spin 0.9s linear infinite;
+}
+
+@keyframes quest-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- 结果与反馈 ---------- */
 
 .quest-result-panel {
-  gap: 0.7rem;
+  gap: 16px;
+}
+
+.quest-result-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--text-3);
 }
 
 .quest-retry-banner {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  padding: 0.7rem 0.8rem;
-  border: 1px solid hsla(160, 100%, 37%, 0.35);
-  border-radius: 10px;
-  background: hsla(160, 100%, 37%, 0.08);
-  font-size: 0.8125rem;
+  align-items: flex-start;
+}
+
+.quest-retry-banner :deep(svg) {
+  margin-top: 2px;
 }
 
 .quest-retry-title {
   font-weight: 600;
-  color: hsla(160, 100%, 26%, 1);
 }
 
 .quest-retry-text {
-  opacity: 0.85;
+  margin-top: 4px;
+  opacity: 0.9;
 }
 
 .quest-feedback {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
-  padding: 0.8rem;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--radius-inner);
 }
 
 .quest-feedback.is-correct {
-  border-color: rgba(22, 163, 74, 0.4);
-  background: rgba(22, 163, 74, 0.08);
+  background: var(--success-bg);
 }
 
 .quest-feedback.is-wrong {
-  border-color: rgba(220, 38, 38, 0.35);
-  background: rgba(220, 38, 38, 0.06);
+  background: var(--danger-bg);
+}
+
+.quest-feedback-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.quest-feedback-icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.quest-feedback.is-correct .quest-feedback-icon,
+.quest-feedback.is-correct .quest-feedback-title {
+  color: var(--success);
+}
+
+.quest-feedback.is-wrong .quest-feedback-icon,
+.quest-feedback.is-wrong .quest-feedback-title {
+  color: var(--danger);
 }
 
 .quest-feedback-title {
-  font-size: 0.9375rem;
+  font-size: 15px;
   font-weight: 600;
 }
 
-.quest-feedback-text {
-  font-size: 0.875rem;
+.quest-feedback-meta {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-2);
 }
 
-.quest-feedback-meta {
-  font-size: 0.75rem;
-  opacity: 0.7;
+.quest-feedback.is-wrong .quest-feedback-meta {
+  color: var(--danger);
+}
+
+.quest-feedback.is-correct .quest-feedback-meta {
+  color: var(--success);
+}
+
+.quest-feedback .tag.is-danger {
+  background: var(--bg-card);
+}
+
+.quest-feedback-text {
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: var(--text-1);
+}
+
+.quest-feedback-samples {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--bg-card);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-1);
 }
 
 .quest-unavailable {
-  padding: 1.5rem;
-  border: 1px dashed var(--color-border-hover);
-  border-radius: 10px;
-  font-size: 0.875rem;
-  opacity: 0.75;
+  padding: 40px 24px;
+  border-radius: var(--radius-card);
+  background: var(--bg-card);
+  font-size: 13px;
+  color: var(--text-2);
+  text-align: center;
 }
+
+/* ---------- 响应式 ---------- */
 
 @media (max-width: 1180px) {
-  .quest-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  .quest-task-panel {
+    order: 1;
   }
 
-  .quest-task-panel {
-    grid-column: 1 / -1;
+  .quest-editor-panel {
+    order: 2;
+  }
+
+  .quest-result-panel {
+    order: 3;
   }
 }
 
-@media (max-width: 760px) {
-  .quest-grid {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 720px) {
+  .quest-editor-head {
+    flex-direction: column;
+    align-items: stretch;
   }
 
-  .quest-task-panel {
-    grid-column: auto;
+  .quest-level-picker {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
   }
 
-  .quest-level-picker select {
-    min-width: 0;
+  .quest-level-picker .field {
     width: 100%;
+  }
+
+  .quest-actions .btn {
+    flex: 1 1 calc(50% - 4px);
+  }
+
+  .quest-status {
+    width: 100%;
+    margin-left: 0;
   }
 }
 </style>
