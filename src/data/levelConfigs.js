@@ -5,6 +5,7 @@ import {
   EMPLOYEES_SEED,
   ENROLLMENTS_SCHEMA,
   ENROLLMENTS_SEED,
+  HERO_FATHERS_STUDENTS_SEED,
   SCORES_SCHEMA,
   SCORES_SEED,
   STUDENTS_SCHEMA,
@@ -134,7 +135,7 @@ const RAW_LEVEL_CONTENT = {
 
   basic_where_01: {
     schemaSQL: `${STUDENTS_SCHEMA}\n\n${ENROLLMENTS_SCHEMA}`,
-    seedSQL: `${STUDENTS_SEED}\n\n${ENROLLMENTS_SEED}`,
+    seedSQL: `${HERO_FATHERS_STUDENTS_SEED}\n\n${ENROLLMENTS_SEED}`,
     referenceQueries: [
       "SELECT s.name FROM students AS s JOIN enrollments AS e ON s.id = e.student_id WHERE e.course_id = 'C01'",
       "SELECT name FROM students WHERE id IN (SELECT student_id FROM enrollments WHERE course_id = 'C01')",
