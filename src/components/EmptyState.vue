@@ -11,7 +11,7 @@ defineProps({
     default: '',
   },
   icon: {
-    type: Object,
+    type: [Object, Function],
     default: null,
   },
   /** 卡片内的空态不再需要虚线外框 */

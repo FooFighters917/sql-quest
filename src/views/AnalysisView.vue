@@ -9,15 +9,6 @@ import {
   Target,
   TriangleAlert,
 } from 'lucide-vue-next'
-import {
-  ArrowRight,
-  ChartColumn,
-  Clock,
-  Lightbulb,
-  Play,
-  Target,
-  TriangleAlert,
-} from 'lucide-vue-next'
 
 import BarChart from '../components/BarChart.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -338,7 +329,9 @@ function difficultyLabel(difficulty) {
         当前共 {{ Object.keys(progress.records).length }} 条关卡记录、{{ stats.totalSubmissions }}
         次提交。以上数字全部来自这台设备上的真实记录；学习记录备份请在首页导出或导入。
       </p>
-    </template>
+    </div>
+
+    <LearningAssistant />
   </section>
 </template>
 
