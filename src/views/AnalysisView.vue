@@ -12,6 +12,7 @@ import {
 
 import BarChart from '../components/BarChart.vue'
 import EmptyState from '../components/EmptyState.vue'
+import LearningAssistant from '../components/LearningAssistant.vue'
 import { DIFFICULTY_LABELS } from '../data/levels'
 import { useLevelsStore } from '../stores/levels'
 import { useMistakesStore } from '../stores/mistakes'
@@ -329,6 +330,8 @@ function difficultyLabel(difficulty) {
         次提交。以上数字全部来自这台设备上的真实记录；学习记录备份请在首页导出或导入。
       </p>
     </div>
+
+    <LearningAssistant />
   </section>
 </template>
 
