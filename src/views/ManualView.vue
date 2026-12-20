@@ -465,7 +465,7 @@ watch(
   gap: 2px;
   padding: 12px 16px;
   border-radius: var(--radius-inner);
-  background: var(--bg-card);
+  background: var(--surface-on-tint);
 }
 
 .handbook-hero-stat dt {

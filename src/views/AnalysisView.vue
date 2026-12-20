@@ -478,7 +478,7 @@ function difficultyLabel(difficulty) {
 }
 
 .analysis-recommend-item:hover {
-  filter: brightness(0.96);
+  filter: var(--tint-hover-filter);
 }
 
 .analysis-recommend-text {
@@ -509,7 +509,7 @@ function difficultyLabel(difficulty) {
   height: 32px;
   flex: none;
   border-radius: 50%;
-  background: var(--bg-card);
+  background: var(--surface-on-tint);
   transition: transform var(--dur-fast) var(--ease);
 }
 

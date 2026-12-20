@@ -31,28 +31,110 @@
 
 /* 粉彩底色：只换表面，文字保持墨黑 */
 .bento-card.is-mint {
-  background: var(--tint-mint);
+  background: var(--surface-mint);
 }
 
 .bento-card.is-pink {
-  background: var(--tint-pink);
+  background: var(--surface-pink);
 }
 
 .bento-card.is-butter {
-  background: var(--tint-butter);
+  background: var(--surface-butter);
 }
 
 .bento-card.is-lavender {
-  background: var(--tint-lavender);
+  background: var(--surface-lavender);
 }
 
 .bento-card.is-sky {
-  background: var(--tint-sky);
+  background: var(--surface-sky);
 }
 
-/* 粉彩卡片里的标签与次要文字改用白底和墨灰，保证对比度 */
+/* Material You：深色下卡片是浅色容器（tone 90），卡内文字、进度与按钮改用同色相深色，
+ * 卡片之外的深色表面与浅色文字保持不变 */
+[data-theme='dark'] .bento-card:is(.is-mint, .is-pink, .is-butter, .is-lavender, .is-sky) {
+  color: var(--text-1);
+  --bg-card: #ffffff;
+  --bg-subtle: rgba(31, 35, 40, 0.06);
+  --bg-hover: rgba(31, 35, 40, 0.08);
+  --bg-active: rgba(31, 35, 40, 0.12);
+  --surface-on-tint: #ffffff;
+  --surface-on-tint-hover: rgba(255, 255, 255, 0.62);
+  --track: rgba(31, 35, 40, 0.14);
+  --track-tint: rgba(31, 35, 40, 0.16);
+  --border: rgba(31, 35, 40, 0.12);
+  --border-strong: rgba(31, 35, 40, 0.22);
+  --border-tint: rgba(31, 35, 40, 0.12);
+  --on-primary: #ffffff;
+  --tint-hover-filter: brightness(0.96);
+  --selection-bg: rgba(31, 35, 40, 0.16);
+  --shadow-btn: 0 1px 2px rgba(31, 35, 40, 0.12);
+  --focus-ring: 0 0 0 3px rgba(31, 35, 40, 0.22);
+}
+
+[data-theme='dark'] .bento-card.is-mint {
+  --text-1: var(--on-mint);
+  --text-2: var(--on-mint-label);
+  --text-3: var(--on-mint-soft);
+  --ink-soft: var(--on-mint-label);
+  --primary: var(--on-mint-label);
+  --primary-solid: var(--on-mint-label);
+  --primary-solid-hover: var(--on-mint-strong);
+  --primary-ink: var(--on-mint-label);
+  --tint-mint-deep: var(--deco-mint);
+}
+
+[data-theme='dark'] .bento-card.is-pink {
+  --text-1: var(--on-pink);
+  --text-2: var(--on-pink-label);
+  --text-3: var(--on-pink-soft);
+  --ink-soft: var(--on-pink-label);
+  --primary: var(--on-pink-label);
+  --primary-solid: var(--on-pink-label);
+  --primary-solid-hover: var(--on-pink-strong);
+  --primary-ink: var(--on-pink-label);
+  --tint-pink-deep: var(--deco-pink);
+}
+
+[data-theme='dark'] .bento-card.is-butter {
+  --text-1: var(--on-butter);
+  --text-2: var(--on-butter-label);
+  --text-3: var(--on-butter-soft);
+  --ink-soft: var(--on-butter-label);
+  --primary: var(--on-butter-label);
+  --primary-solid: var(--on-butter-label);
+  --primary-solid-hover: var(--on-butter-strong);
+  --primary-ink: var(--on-butter-label);
+  --tint-butter-deep: var(--deco-butter);
+}
+
+[data-theme='dark'] .bento-card.is-lavender {
+  --text-1: var(--on-lavender);
+  --text-2: var(--on-lavender-label);
+  --text-3: var(--on-lavender-soft);
+  --ink-soft: var(--on-lavender-label);
+  --primary: var(--on-lavender-label);
+  --primary-solid: var(--on-lavender-label);
+  --primary-solid-hover: var(--on-lavender-strong);
+  --primary-ink: var(--on-lavender-label);
+  --tint-lavender-deep: var(--deco-lavender);
+}
+
+[data-theme='dark'] .bento-card.is-sky {
+  --text-1: var(--on-sky);
+  --text-2: var(--on-sky-label);
+  --text-3: var(--on-sky-soft);
+  --ink-soft: var(--on-sky-label);
+  --primary: var(--on-sky-label);
+  --primary-solid: var(--on-sky-label);
+  --primary-solid-hover: var(--on-sky-strong);
+  --primary-ink: var(--on-sky-label);
+  --tint-sky-deep: var(--deco-sky);
+}
+
+/* 粉彩卡片里的标签与次要文字改用浮层底和墨灰，保证对比度 */
 .bento-card:is(.is-mint, .is-pink, .is-butter, .is-lavender, .is-sky) :where(.tag) {
-  background: var(--bg-card);
+  background: var(--surface-on-tint);
   color: var(--text-1);
 }
 
@@ -71,7 +153,7 @@
 }
 
 .bento-card:is(.is-mint, .is-pink, .is-butter, .is-lavender, .is-sky) .btn.is-ghost:hover:not(:disabled) {
-  background: var(--bg-card);
+  background: var(--surface-on-tint);
 }
 
 .card-head {
@@ -353,6 +435,11 @@ select.field {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23666a71' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
+}
+
+/* 深色下箭头改用次要文字色，避免深灰描边融进底色 */
+[data-theme='dark'] select.field {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23cac4d0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 .field-shell {

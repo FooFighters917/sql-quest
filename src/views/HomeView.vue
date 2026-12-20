@@ -613,6 +613,15 @@ function difficultyLabel(difficulty) {
   padding-top: 24px;
 }
 
+/* 粉彩卡片上的次要按钮跟随浮层底色，深色下不再是一块挖空的深色 */
+.home-hero-actions .btn:not(.is-primary) {
+  background: var(--surface-on-tint);
+}
+
+.home-hero-actions .btn:not(.is-primary):hover:not(:disabled) {
+  background: var(--surface-on-tint-hover);
+}
+
 .home-level-strip {
   margin-top: auto;
   padding-top: 24px;
@@ -649,7 +658,7 @@ function difficultyLabel(difficulty) {
 }
 
 .home-level-dot.is-current {
-  box-shadow: 0 0 0 2px var(--tint-mint), 0 0 0 3.5px var(--primary);
+  box-shadow: 0 0 0 2px var(--surface-mint), 0 0 0 3.5px var(--primary);
 }
 
 .home-hero-stats {
@@ -666,7 +675,7 @@ function difficultyLabel(difficulty) {
   justify-content: center;
   padding: 12px 16px;
   border-radius: var(--radius-inner);
-  background: var(--bg-card);
+  background: var(--surface-on-tint);
 }
 
 .home-hero-stat dt {
@@ -805,7 +814,7 @@ function difficultyLabel(difficulty) {
 }
 
 .home-suggestion:hover {
-  filter: brightness(0.96);
+  filter: var(--tint-hover-filter);
 }
 
 .home-suggestion-text {
@@ -836,7 +845,7 @@ function difficultyLabel(difficulty) {
   height: 32px;
   flex: none;
   border-radius: 50%;
-  background: var(--bg-card);
+  background: var(--surface-on-tint);
   transition: transform var(--dur-fast) var(--ease);
 }
 
@@ -983,7 +992,7 @@ function difficultyLabel(difficulty) {
   width: 48px;
   height: 48px;
   margin-bottom: 4px;
-  background: var(--bg-card);
+  background: var(--surface-on-tint);
 }
 
 .home-shortcut.is-mint .home-shortcut-icon {
@@ -1036,7 +1045,7 @@ function difficultyLabel(difficulty) {
   height: 36px;
   flex: none;
   border-radius: 50%;
-  background: var(--bg-card);
+  background: var(--surface-on-tint);
   transition: transform var(--dur-fast) var(--ease);
 }
 

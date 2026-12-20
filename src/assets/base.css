@@ -38,9 +38,20 @@
   --tint-butter-deep: #e9cd86;
   --tint-lavender-deep: #b4a9d6;
   --tint-sky-deep: #b6d0e4;
+  /* 卡片表面：浅色下粉彩卡片直接使用上面的粉彩底色 */
+  --surface-mint: var(--tint-mint);
+  --surface-pink: var(--tint-pink);
+  --surface-butter: var(--tint-butter);
+  --surface-lavender: var(--tint-lavender);
+  --surface-sky: var(--tint-sky);
   --ink-soft: #4a4f57;
   --track-tint: rgba(31, 35, 40, 0.16);
   --border-tint: rgba(31, 35, 40, 0.12);
+  /* 粉彩卡片上的浮层（标签、统计小块、箭头按钮），浅色下就是白底 */
+  --surface-on-tint: #ffffff;
+  --surface-on-tint-hover: #ececea;
+  --tint-hover-filter: brightness(0.96);
+  --selection-bg: #fbe3a0;
 
   /* 语义色 */
   --success: #166534;
@@ -79,64 +90,107 @@
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --bg-page: #111214;
-  --bg-card: #1b1c1f;
-  --bg-subtle: #242528;
-  --bg-hover: #2c2d31;
-  --bg-active: #34363b;
+  /* Material You 深色：中性表面带 305° 紫调，按 M3 surface container 阶梯由深到浅 */
+  --bg-page: #141218;
+  --bg-card: #1d1b20;
+  --bg-subtle: #211f26;
+  --bg-hover: #2b2930;
+  --bg-active: #36343b;
 
-  --text-1: #f2f2ef;
-  --text-2: #a9abb0;
-  --text-3: #7d8087;
+  --text-1: #e6e0e9;
+  --text-2: #cac4d0;
+  --text-3: #938f99;
 
-  --primary: #f2f2ef;
-  --primary-solid: #f2f2ef;
-  --primary-solid-hover: #d9d9d5;
-  --primary-ink: #f2f2ef;
-  --on-primary: #1f2328;
+  /* 主色：M3 紫色主色（tone 80），按钮文字用深紫（tone 20） */
+  --primary: #d0bcff;
+  --primary-solid: #d0bcff;
+  --primary-solid-hover: #eaddff;
+  --primary-ink: #d0bcff;
+  --on-primary: #381e72;
 
-  --tint-mint: #20302d;
-  --tint-pink: #35252c;
-  --tint-butter: #35301f;
-  --tint-lavender: #2b2838;
-  --tint-sky: #22303a;
-  --tint-mint-deep: #344a45;
-  --tint-pink-deep: #523a44;
-  --tint-butter-deep: #51482d;
-  --tint-lavender-deep: #423d54;
-  --tint-sky-deep: #364855;
-  --ink-soft: #b9bcc2;
-  --track-tint: rgba(242, 242, 239, 0.16);
-  --border-tint: rgba(242, 242, 239, 0.12);
+  /* 五张粉彩卡片：在深色界面里仍是浅色容器（tone 90），像一块亮色便签，文字与装饰改用同色相深色 */
+  --surface-mint: #b8eed9;
+  --surface-pink: #ffd9e4;
+  --surface-butter: #f4e1b5;
+  --surface-lavender: #e9ddff;
+  --surface-sky: #cae6ff;
+  /* 标签、图标等小面积底色：留在深色界面上，仍用深色容器（tone 30）配浅色文字 */
+  --tint-mint: #00513d;
+  --tint-pink: #633b48;
+  --tint-butter: #564500;
+  --tint-lavender: #4f378b;
+  --tint-sky: #004c6e;
+  /* 深一档装饰色：tone 50，用于深色卡片里的不规则色块、悬浮助手与图标 */
+  --tint-mint-deep: #2c856a;
+  --tint-pink-deep: #9a6979;
+  --tint-butter-deep: #8c7528;
+  --tint-lavender-deep: #7f67be;
+  --tint-sky-deep: #007fb4;
+  /* 浅色卡片里的装饰色：同色相 tone 80，比容器底色深一档 */
+  --deco-mint: #92d4bb;
+  --deco-pink: #f9b3c9;
+  --deco-butter: #dac591;
+  --deco-lavender: #d2bbff;
+  --deco-sky: #8bceff;
+  /* 浅色容器上的深色文字：主文字 tone 10，次要与强调 tone 30，弱化文字 tone 40，按钮悬停 tone 35 */
+  --on-mint: #002117;
+  --on-mint-label: #00513d;
+  --on-mint-soft: #126b53;
+  --on-mint-strong: #005e47;
+  --on-pink: #3b051e;
+  --on-pink-label: #6e3449;
+  --on-pink-soft: #884c61;
+  --on-pink-strong: #7b4055;
+  --on-butter: #231b00;
+  --on-butter-label: #544516;
+  --on-butter-soft: #6d5d2c;
+  --on-butter-strong: #605121;
+  --on-lavender: #1d1244;
+  --on-lavender-label: #4b3594;
+  --on-lavender-soft: #664daf;
+  --on-lavender-strong: #5941a2;
+  --on-sky: #001e2f;
+  --on-sky-label: #004c6e;
+  --on-sky-soft: #006590;
+  --on-sky-strong: #00587f;
+  --ink-soft: #cac4d0;
+  --track-tint: rgba(255, 255, 255, 0.16);
+  --border-tint: rgba(255, 255, 255, 0.12);
+  /* 深色界面上的浮层：10% 白随底色带上各自色相，悬停再加亮一档 */
+  --surface-on-tint: rgba(255, 255, 255, 0.1);
+  --surface-on-tint-hover: rgba(255, 255, 255, 0.18);
+  --tint-hover-filter: brightness(1.14);
+  --selection-bg: rgba(208, 188, 255, 0.32);
 
-  --success: #8fd6ae;
-  --success-bg: #1d3329;
-  --success-border: #2c4d3b;
-  --danger: #f2a39b;
-  --danger-bg: #3a2224;
-  --danger-border: #5a3234;
-  --warning: #f0d28a;
-  --warning-bg: #35301f;
-  --warning-border: #544a2c;
+  /* 语义色：error 用 M3 基线（tone 80 / 30），success 与 warning 按同样的 tone 规则推导 */
+  --success: #80d7b8;
+  --success-bg: #00513d;
+  --success-border: #2c856a;
+  --danger: #f2b8b5;
+  --danger-bg: #8c1d18;
+  --danger-border: #b3261e;
+  --warning: #e1c473;
+  --warning-bg: #564500;
+  --warning-border: #8c7528;
 
-  --border: #2a2b2f;
-  --border-strong: #3a3b40;
-  --track: rgba(242, 242, 239, 0.14);
-  --backdrop: rgba(0, 0, 0, 0.56);
-  --shadow-hover: 0 14px 32px -18px rgba(0, 0, 0, 0.6);
-  --shadow-btn: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-pop: 0 24px 56px -16px rgba(0, 0, 0, 0.7);
-  --focus-ring: 0 0 0 3px rgba(242, 242, 239, 0.24);
+  --border: #2b2930;
+  --border-strong: #49454f;
+  --track: rgba(230, 224, 233, 0.14);
+  --backdrop: rgba(0, 0, 0, 0.6);
+  --shadow-hover: 0 14px 32px -18px rgba(0, 0, 0, 0.72);
+  --shadow-btn: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-pop: 0 24px 56px -16px rgba(0, 0, 0, 0.78);
+  --focus-ring: 0 0 0 3px rgba(208, 188, 255, 0.38);
 
-  --chart-bar: #f2f2ef;
-  --chart-grid: #2a2b2f;
+  --chart-bar: #d0bcff;
+  --chart-grid: #36343b;
 
-  --syn-keyword: #f2f2ef;
-  --syn-string: #8fd6ae;
-  --syn-number: #f0d28a;
-  --syn-comment: #7d8087;
-  --syn-type: #8fc3e6;
-  --syn-operator: #a9abb0;
+  --syn-keyword: #d0bcff;
+  --syn-string: #80d7b8;
+  --syn-number: #e1c473;
+  --syn-comment: #938f99;
+  --syn-type: #8bceff;
+  --syn-operator: #cac4d0;
 }
 
 :root {
@@ -243,7 +297,7 @@ svg {
 }
 
 ::selection {
-  background: var(--tint-butter);
+  background: var(--selection-bg);
   color: var(--text-1);
 }
 
